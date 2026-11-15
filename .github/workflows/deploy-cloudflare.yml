@@ -11,6 +11,7 @@ on:
 jobs:
   deploy:
     runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
     name: Deploy Worker
     
     steps:
