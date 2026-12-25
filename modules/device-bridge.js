@@ -553,8 +553,10 @@ class DBVideoStreamManager {
 
   async requestStream(peer, hostPeerId, onStream) {
     try {
-      const emptyStream = new MediaStream();
-      this.call = peer.call(hostPeerId, emptyStream);
+      // The offer needs a video track or no video comes back, so send a blank one
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d');
+      this.call = peer.call(hostPeerId, canvas.captureStream());
       
       if (!this.call) {
         throw new Error('Failed to initiate call');
