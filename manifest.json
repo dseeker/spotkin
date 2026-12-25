@@ -169,8 +169,8 @@
     }
   ],
   "share_target": {
-    "action": "./share",
-    "method": "POST",
+    "action": "./index.html",
+    "method": "GET",
     "params": {
       "title": "title",
       "text": "text",

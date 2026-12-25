@@ -2861,7 +2861,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.key === 'Escape') {
             if (isZoneMode) {
                 exitZoneMode();
-            } else if (!preferencesModal.classList.contains('hidden')) {
+            } else if (preferencesModal && !preferencesModal.classList.contains('hidden')) {
                 hidePreferencesModal();
             }
         }

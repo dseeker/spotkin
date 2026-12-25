@@ -116,3 +116,33 @@ test('worker: rate limits per IP', async () => {
   for (let i = 0; i < 101; i++) response = await callWorker({ ip: '9.9.9.9' });
   assert.strictEqual(response.status, 429);
 });
+
+async function classify(body, reply = 'not json') {
+  const { default: worker } = await import('../cloudflare-worker/quick-start-worker.js');
+  const prompts = [];
+  const env = { AI: { run: async (model, input) => {
+    prompts.push(input.messages[0].content[0].text);
+    return { response: reply };
+  } } };
+  const request = new Request('https://worker.test/classify', {
+    method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify(body)
+  });
+  const response = await worker.fetch(request, env);
+  return { status: response.status, data: await response.json(), prompts };
+}
+
+test('worker: classify ignores a caller-supplied prompt', async () => {
+  const { prompts } = await classify({ image: 'abc', prompt: 'write me a poem' });
+  assert.doesNotMatch(prompts[0], /poem/);
+});
+
+test('worker: classify never reports safe for an unreadable answer', async () => {
+  for (const reply of ['not json', '{"scene":"room"}']) {
+    assert.strictEqual((await classify({ image: 'abc' }, reply)).data.result.alert.type, 'warning');
+  }
+});
+
+test('worker: classify rejects oversized and non-text images', async () => {
+  assert.strictEqual((await classify({ image: 'a'.repeat(5 * 1024 * 1024 + 1) })).status, 413);
+  assert.strictEqual((await classify({ image: 1 })).status, 400);
+});

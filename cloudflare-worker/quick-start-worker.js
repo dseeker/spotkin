@@ -35,6 +35,9 @@ const CONFIG = {
   // TURN credential lifetime (12 hours, so an overnight session survives)
   CREDENTIAL_TTL: 43200,
   
+  // Largest accepted base64 image
+  MAX_IMAGE_CHARS: 5 * 1024 * 1024,
+  
   // AI Model for image classification
   AI_MODEL: '@cf/meta/llama-3.2-11b-vision-instruct'
 };
@@ -132,16 +135,19 @@ async function handleClassify(request, env, origin, ip) {
   
   try {
     const body = await request.json();
-    if (!body.image) {
+    if (typeof body.image !== 'string' || !body.image) {
       return json({ error: 'No image provided' }, 400, origin);
+    }
+    if (body.image.length > CONFIG.MAX_IMAGE_CHARS) {
+      return json({ error: 'Image too large' }, 413, origin);
     }
     
     // Extract base64
     let img = body.image;
     if (img.includes(',')) img = img.split(',')[1];
     
-    // Default prompt for baby/pet monitoring
-    const prompt = body.prompt || `Analyze this image for baby/pet monitoring.
+    // Fixed prompt: callers must not be able to use this as a general AI proxy
+    const prompt = `Analyze this image for baby/pet monitoring.
     Provide JSON with: scene (description), alert {type, message}, objects[], hasPetsOrBabies.
     Alert type: "safe", "warning", or "danger".`;
     
@@ -165,11 +171,14 @@ async function handleClassify(request, env, origin, ip) {
     
   } catch (err) {
     console.error('AI error:', err);
-    return json({ error: err.message }, 500, origin);
+    return json({ error: 'Could not analyze the image' }, 500, origin);
   }
 }
 
 // ==================== HELPERS ====================
+
+// Never report "safe" when the answer could not be read
+const UNKNOWN_ALERT = { type: 'warning', message: 'Could not assess safety' };
 
 function parseResult(aiResponse) {
   const content = aiResponse.response || '';
@@ -181,7 +190,7 @@ function parseResult(aiResponse) {
       const parsed = JSON.parse(match[0]);
       return {
         scene: parsed.scene || content.slice(0, 200),
-        alert: parsed.alert || { type: 'safe', message: 'No concerns' },
+        alert: parsed.alert || UNKNOWN_ALERT,
         objects: parsed.objects || [],
         hasPetsOrBabies: parsed.hasPetsOrBabies || false
       };
@@ -191,7 +200,7 @@ function parseResult(aiResponse) {
   // Fallback
   return {
     scene: content.slice(0, 200),
-    alert: { type: 'safe', message: 'Analysis complete' },
+    alert: UNKNOWN_ALERT,
     objects: [],
     hasPetsOrBabies: false
   };
