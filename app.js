@@ -1429,6 +1429,27 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
+        // Bounded overlap: skip this frame if the service has fallen behind
+        if (window.visionBusy()) {
+            console.log('AI analysis is behind, skipping this frame');
+            return;
+        }
+
+        // While monitoring, an unchanged picture keeps the last analysis.
+        // A manual snapshot is always sent.
+        let signature = null;
+        if (video.videoWidth) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
+            signature = frameSignature(canvas);
+            if (isMonitoring && frameCache.canReuse(signature)) {
+                document.getElementById('ai-skipped').textContent =
+                    `· ${frameCache.skipped} unchanged frames not sent`;
+                return;
+            }
+        }
+
         // Clear any existing debounce timeout
         if (debounceTimeout) {
             clearTimeout(debounceTimeout);
@@ -1449,7 +1470,9 @@ document.addEventListener('DOMContentLoaded', function() {
             canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
 
             // PERFORMANCE OPTIMIZATION: Compress image for AI analysis
-            const compressedImageData = compressImageForAI(canvas);
+            const compressedImageData = compressImageForAI(canvas, {
+                maxDimension: 768, quality: 0.8, preferWebP: false
+            });
 
             // Add current frame to history and maintain size (store compressed version)
             frameHistory.push(compressedImageData);
@@ -1458,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Process the image with AI, passing the frame history
-            processImageWithAI(frameHistory).catch(error => {
+            processImageWithAI(frameHistory, 0, signature).catch(error => {
                 console.error('Error processing image with AI:', error);
             });
         } catch (error) {
@@ -1502,14 +1525,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Image upload functionality removed
 
+    let analysisSequence = 0;
+    let shownSequence = 0;
+    const frameCache = createFrameCache();
+
     // ENHANCED ERROR HANDLING: AI processing with retry logic
-    async function processImageWithAI(frameHistoryData, retryCount = 0) {
+    async function processImageWithAI(frameHistoryData, retryCount = 0, signature = null) {
         const maxRetries = 2;
+        const sequence = ++analysisSequence;
         
         try {
-            // Ensure Puter.js is loaded before proceeding
-            await ensurePuterLoaded();
-            
             // Load Advanced AI module for temporal analysis
             const advancedAI = await loadAdvancedAI();
             
@@ -1523,22 +1548,14 @@ document.addEventListener('DOMContentLoaded', function() {
             // Get the current (latest) frame for AI analysis
             const currentImageData = frameHistoryData[frameHistoryData.length - 1];
 
-            // Optional parameters for the AI
-            const options = {
-                model: 'gpt-4o-mini', // Default model, using the most affordable option
-                stream: false // We want the complete response at once
-            };
-
-            // Call Puter AI vision API
-            console.log(`Sending image to Puter AI... (attempt ${retryCount + 1})`);
+            console.log(`Sending image for analysis... (attempt ${retryCount + 1})`);
 
             // Disable the button during processing (only if not in monitoring mode)
             if (!isMonitoring) {
                 takeSnapshotBtn.disabled = true;
             }
 
-            // Use Puter's AI chat API with the current frame
-            puter.ai.chat(prompt, currentImageData, false, options)
+            window.analyzeImage(currentImageData, prompt)
             .then(response => {
                 console.log("AI Response:", response);
                 console.log("AI Response type:", typeof response);
@@ -1581,7 +1598,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     const aiResult = parseAIResponse(responseText);
                     // Add temporal analysis information to the result
                     aiResult.temporalAnalysis = temporalAnalysis;
+                    // A slower, older answer must not replace a newer one
+                    if (sequence < shownSequence) return;
+                    shownSequence = sequence;
                     displayResults(aiResult);
+                    if (signature) frameCache.store(signature, aiResult.alert?.type);
                     
                     // DEVICE BRIDGE INTEGRATION
                     // After AI analysis completes, forward result to any connected viewer
@@ -1617,12 +1638,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error(`AI API Error (attempt ${retryCount + 1}):`, error);
                 
                 // ENHANCED ERROR HANDLING: Retry logic with exponential backoff
-                if (retryCount < maxRetries) {
+                // While monitoring, the next frame is the retry
+                if (retryCount < maxRetries && !error.rateLimited && !isMonitoring) {
                     const retryDelay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s delays
                     console.log(`Retrying AI request in ${retryDelay}ms...`);
                     
                     setTimeout(async () => {
-                        await processImageWithAI(frameHistoryData, retryCount + 1);
+                        await processImageWithAI(frameHistoryData, retryCount + 1, signature);
                     }, retryDelay);
                     
                     return; // Don't proceed to finally block yet
@@ -1632,7 +1654,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 const errorMessage = error.message || 'Unknown error';
                 let userMessage = "Error connecting to AI service. ";
                 
-                if (errorMessage.includes('network') || errorMessage.includes('fetch')) {
+                if (error.rateLimited) {
+                    userMessage = 'AI analysis is paused: the usage limit was reached. Keep watching yourself and try again later.';
+                } else if (errorMessage.includes('network') || errorMessage.includes('fetch')) {
                     userMessage += "Please check your internet connection and try again.";
                 } else if (errorMessage.includes('quota') || errorMessage.includes('limit')) {
                     userMessage += "Service temporarily unavailable. Please try again in a few moments.";
@@ -1640,7 +1664,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     userMessage += "Please try again later.";
                 }
                 
+                frameCache.clear();
                 showErrorState(userMessage);
+                // Nobody may be looking at the screen when monitoring stops working
+                if (error.rateLimited && isMonitoring) {
+                    window.playAlertSound?.('medium');
+                }
             })
             .finally(() => {
                 // Re-enable the button if not in monitoring mode
@@ -1776,6 +1805,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         isMonitoring = true;
+        frameCache.clear();
         updateMonitoringUI();
         
         // NOTIFICATION INTEGRATION: Send monitoring started notification

@@ -9,6 +9,8 @@ module.exports = defineConfig({
     },
     supportFile: "cypress/support/commands.js",
     baseUrl: "http://localhost:3000",
+    // Tests must never reach the paid AI service
+    blockHosts: "llm.endemicmedia.com",
     specPattern: "cypress/e2e/**/*.cy.{js,jsx,ts,tsx}",
     
     // Enhanced screenshot and video settings
