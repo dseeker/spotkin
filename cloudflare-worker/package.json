@@ -9,9 +9,9 @@
     "deploy:staging": "wrangler deploy --env staging",
     "deploy:production": "wrangler deploy --env production",
     "logs": "wrangler tail",
-    "setup": "wrangler secret put CLOUDFLARE_API_TOKEN",
+    "setup": "wrangler secret put TURN_KEY_API_TOKEN",
     "test:health": "curl -s http://localhost:8787/health | jq .",
-    "test:turn": "curl -s -X POST http://localhost:8787/turn | jq .",
+    "test:turn": "curl -s -X POST -H 'Origin: http://localhost:3000' http://localhost:8787/turn | jq .",
     "format": "prettier --write *.js",
     "lint": "eslint *.js"
   },

@@ -11,7 +11,8 @@
  * 4. PASTE THIS ENTIRE FILE
  * 5. Update CONFIG section below
  * 6. Click "Save and Deploy"
- * 7. Go to Settings → Variables → Add Secret: CLOUDFLARE_API_TOKEN
+ * 7. Go to Settings → Variables → Add Secret: TURN_KEY_API_TOKEN
+ *    (the API token of the TURN key below, not an account API token)
  */
 
 // ==================== CONFIGURATION - UPDATE THESE ====================
@@ -20,21 +21,19 @@ const CONFIG = {
   // Your Cloudflare TURN Key ID (keep this)
   TURN_KEY_ID: '64830439d3658d251a40c3d47b0b86b8',
   
-  // UPDATE: Your GitHub Pages URL
+  // Exact origins allowed to call /turn and /classify (no paths)
   ALLOWED_ORIGINS: [
-    'https://dseeker.github.io',           // Your GitHub Pages
-    'https://dseeker.github.io/spotkin',   // Your repo (if applicable)
+    'https://dseeker.github.io',           // GitHub Pages
     'http://localhost:3000',               // Local dev
-    'http://localhost:8080',
-    null                                   // Direct API calls
+    'http://localhost:8080'
   ],
   
   // Rate limits per IP per hour
   RATE_LIMIT_AI: 50,
   RATE_LIMIT_TURN: 100,
   
-  // Credential lifetime (24 hours)
-  CREDENTIAL_TTL: 86400,
+  // TURN credential lifetime (12 hours, so an overnight session survives)
+  CREDENTIAL_TTL: 43200,
   
   // AI Model for image classification
   AI_MODEL: '@cf/meta/llama-3.2-11b-vision-instruct'
@@ -90,8 +89,8 @@ async function handleTurn(request, env, origin, ip) {
   }
   
   try {
-    const token = env.CLOUDFLARE_API_TOKEN;
-    if (!token) throw new Error('CLOUDFLARE_API_TOKEN not set');
+    const token = env.TURN_KEY_API_TOKEN;
+    if (!token) throw new Error('TURN_KEY_API_TOKEN not set');
     
     const res = await fetch(
       `https://rtc.live.cloudflare.com/v1/turn/keys/${CONFIG.TURN_KEY_ID}/credentials/generate-ice-servers`,
@@ -108,11 +107,11 @@ async function handleTurn(request, env, origin, ip) {
     if (!res.ok) throw new Error(`API error: ${res.status}`);
     
     const data = await res.json();
-    return json(data, 200, origin);
+    return json({ iceServers: data.iceServers }, 200, origin);
     
   } catch (err) {
     console.error('TURN error:', err);
-    return json({ error: err.message }, 500, origin);
+    return json({ error: 'Could not issue TURN credentials' }, 502, origin);
   }
 }
 
@@ -199,8 +198,7 @@ function parseResult(aiResponse) {
 }
 
 function isAllowed(origin) {
-  if (!origin) return CONFIG.ALLOWED_ORIGINS.includes(null);
-  return CONFIG.ALLOWED_ORIGINS.some(a => origin === a || origin.startsWith(a));
+  return CONFIG.ALLOWED_ORIGINS.includes(origin);
 }
 
 function rateLimit(ip, type, limit) {
@@ -217,7 +215,9 @@ function rateLimit(ip, type, limit) {
 function getCorsHeaders(origin) {
   const allowed = isAllowed(origin) ? origin : CONFIG.ALLOWED_ORIGINS[0];
   return {
-    'Access-Control-Allow-Origin': allowed || '*',
+    'Access-Control-Allow-Origin': allowed,
+    'Cache-Control': 'no-store',
+    'Vary': 'Origin',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
   };

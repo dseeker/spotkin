@@ -9,6 +9,7 @@
     "dev:stop": "npx kill-port 3000",
     "dev:restart": "npm run dev:stop && npm run dev",
     "start-app": "npx http-server . -p 3000",
+    "test:unit": "node --test test/*.test.js",
     "cypress:run": "cypress run",
     "test": "start-server-and-test start-app http://localhost:3000 cypress:run",
     "test:pwa": "start-server-and-test start-app http://localhost:3000 \"npm run lighthouse && npm run validate-manifest\"",

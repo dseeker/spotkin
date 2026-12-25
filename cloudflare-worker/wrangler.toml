@@ -15,12 +15,6 @@ binding = "AI"
 # These are safe to expose - no secrets here
 ENVIRONMENT = "production"
 
-# Secrets to set via wrangler:
-# wrangler secret put CLOUDFLARE_API_TOKEN
-# Then paste your Cloudflare API token when prompted
-# 
-# This single token needs permissions for:
-# - Workers Scripts:Edit (deploy workers)
-# - Account:Read (account info)
-# - Workers AI (run AI models)
-# - TURN (generate credentials)
+# Secret, set via wrangler (never commit it):
+# wrangler secret put TURN_KEY_API_TOKEN
+# Use the API token of the TURN key whose ID is TURN_KEY_ID in the Worker.
