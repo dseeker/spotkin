@@ -1144,7 +1144,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
             } else {
-                userMessage += `${error.message || 'Unknown error'}`;
+                userMessage += escapeHtml(error.message || 'Unknown error');
                 recoveryActions.push('Refresh the page');
                 recoveryActions.push('Check your camera permissions');
             }
@@ -1730,7 +1730,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <i class="fas fa-circle-exclamation mr-2"></i>
                     <p class="font-medium">Error</p>
                 </div>
-                <p>${errorMessage}</p>
+                <p>${escapeHtml(errorMessage)}</p>
                 <div class="flex mt-3">
                     <button id="retry-button" class="bg-red-200 px-4 py-2 rounded hover:bg-red-300 transition">
                         <i class="fas fa-redo mr-2"></i>Try Again
@@ -2036,7 +2036,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <ul class="mt-1 text-sm text-gray-400">
                             ${entry.objects.map(obj => `
                                 <li class="flex justify-between">
-                                    <span>${obj.type} - ${obj.state}</span>
+                                    <span>${escapeHtml(obj.type)} - ${escapeHtml(obj.state)}</span>
                                     <span class="text-xs px-1.5 py-0.5 rounded bg-gray-700 text-gray-300">${Math.round((obj.confidence || 0.0) * 100)}%</span>
                                 </li>
                             `).join('')}
@@ -2057,7 +2057,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="flex gap-3 items-start">
                         <!-- Thumbnail section (20%) -->
                         <div class="w-1/5 flex-shrink-0">
-                            <img src="${entry.thumbnail}"
+                            <img src="${escapeHtml(entry.thumbnail)}"
                                  alt="Scene thumbnail"
                                  class="w-full aspect-square object-cover rounded-lg border-2 border-gray-600 shadow-sm"
                                  loading="lazy">
@@ -2068,10 +2068,10 @@ document.addEventListener('DOMContentLoaded', function() {
                             <div class="flex justify-between items-start mb-2">
                                 <h4 class="text-sm font-bold text-gray-200">${timeString}</h4>
                                 <span class="${alertClass} text-xs">
-                                    <i class="fas ${alertIcon} mr-1"></i>${entry.alert.type}
+                                    <i class="fas ${alertIcon} mr-1"></i>${escapeHtml(entry.alert.type)}
                                 </span>
                             </div>
-                            <p class="text-sm text-gray-400">${entry.scene}</p>
+                            <p class="text-sm text-gray-400">${escapeHtml(entry.scene)}</p>
                             ${objectsContent}
                         </div>
                     </div>
@@ -2082,10 +2082,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="flex justify-between items-start">
                         <h4 class="text-sm font-bold text-gray-200">${timeString}</h4>
                         <span class="${alertClass} text-xs">
-                            <i class="fas ${alertIcon} mr-1"></i>${entry.alert.type}
+                            <i class="fas ${alertIcon} mr-1"></i>${escapeHtml(entry.alert.type)}
                         </span>
                     </div>
-                    <p class="text-sm text-gray-400 mt-1">${entry.scene}</p>
+                    <p class="text-sm text-gray-400 mt-1">${escapeHtml(entry.scene)}</p>
                     ${objectsContent}
                 `;
             }
@@ -2861,7 +2861,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.key === 'Escape') {
             if (isZoneMode) {
                 exitZoneMode();
-            } else if (!preferencesModal.classList.contains('hidden')) {
+            } else if (preferencesModal && !preferencesModal.classList.contains('hidden')) {
                 hidePreferencesModal();
             }
         }
@@ -3072,7 +3072,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="flex items-center">
                     <input type="checkbox" ${zone.enabled ? 'checked' : ''} 
                            class="mr-2 zone-checkbox" data-zone-id="${zone.id}">
-                    <span class="zone-name" data-zone-id="${zone.id}">${zone.name}</span>
+                    <span class="zone-name" data-zone-id="${zone.id}">${escapeHtml(zone.name)}</span>
                 </div>
                 <button class="text-red-600 hover:text-red-800 delete-zone" data-zone-id="${zone.id}">
                     <i class="fas fa-trash text-xs"></i>
@@ -3241,8 +3241,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         
                         objectItem.innerHTML = `
                             <div class="flex-1">
-                                <div class="font-semibold text-gray-800">${obj.type}</div>
-                                <div class="text-sm text-gray-600">${obj.state}</div>
+                                <div class="font-semibold text-gray-800">${escapeHtml(obj.type)}</div>
+                                <div class="text-sm text-gray-600">${escapeHtml(obj.state)}</div>
                             </div>
                             <div class="flex items-center space-x-2">
                                 <div class="w-16 bg-gray-200 rounded-full h-2">
@@ -3295,10 +3295,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="flex justify-between items-start">
                         <div class="flex-1">
                             <div class="flex items-center mb-2">
-                                <h4 class="font-bold ${textColor} text-lg">Safety Level: ${results.alert.type}</h4>
+                                <h4 class="font-bold ${textColor} text-lg">Safety Level: ${escapeHtml(results.alert.type)}</h4>
                                 ${severityDisplay.badge}
                             </div>
-                            <p class="${textColor} opacity-90">${results.alert.message}</p>
+                            <p class="${textColor} opacity-90">${escapeHtml(results.alert.message)}</p>
                         </div>
                         <div class="ml-4">
                             ${severityDisplay.indicator}
@@ -3312,7 +3312,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     movementInfo.className = `mt-3 pt-3 border-t border-opacity-30 text-sm ${textColor} opacity-75`;
                     movementInfo.innerHTML = `
                         <i class="fas fa-running mr-1"></i>
-                        Movement detected: ${results.temporalAnalysis.movementLevel} level
+                        Movement detected: ${escapeHtml(results.temporalAnalysis.movementLevel)} level
                     `;
                     safetyAssessmentDisplay.appendChild(movementInfo);
                 }
@@ -3714,9 +3714,9 @@ function handleSharedContent({ title, text, url }) {
             <div>
                 <div class="font-semibold">Content Shared</div>
                 <div class="text-sm opacity-90">
-                    ${title ? `Title: ${title}` : ''}
-                    ${text ? `Text: ${text.substring(0, 50)}...` : ''}
-                    ${url ? `URL: ${url}` : ''}
+                    ${title ? `Title: ${escapeHtml(title)}` : ''}
+                    ${text ? `Text: ${escapeHtml(text.substring(0, 50))}...` : ''}
+                    ${url ? `URL: ${escapeHtml(url)}` : ''}
                 </div>
             </div>
             <button onclick="this.parentElement.parentElement.remove()" class="ml-2 text-white hover:text-gray-200">
@@ -4078,7 +4078,7 @@ function showOfflineErrorMessage(context) {
                 <i class="fas fa-info-circle mr-3"></i>
                 <div>
                     <p class="font-semibold">Offline Mode</p>
-                    <p class="text-sm opacity-90">${context || 'This feature requires an internet connection'}</p>
+                    <p class="text-sm opacity-90">${escapeHtml(context || 'This feature requires an internet connection')}</p>
                 </div>
             </div>
             <button onclick="this.closest('.fixed').remove()" class="text-blue-200 hover:text-white">
@@ -6067,7 +6067,7 @@ function createDailySummaryCard(summary) {
             </div>
             
             <div class="mb-4">
-                <p class="text-gray-700 leading-relaxed">${summary.summary}</p>
+                <p class="text-gray-700 leading-relaxed">${escapeHtml(summary.summary)}</p>
             </div>
 
             ${summary.highlights && summary.highlights.length > 0 ? `
@@ -6077,7 +6077,7 @@ function createDailySummaryCard(summary) {
                         Highlights
                     </h4>
                     <ul class="list-disc list-inside text-gray-600 space-y-1">
-                        ${summary.highlights.map(highlight => `<li>${highlight}</li>`).join('')}
+                        ${summary.highlights.map(highlight => `<li>${escapeHtml(highlight)}</li>`).join('')}
                     </ul>
                 </div>
             ` : ''}
@@ -6089,7 +6089,7 @@ function createDailySummaryCard(summary) {
                         Insights
                     </h4>
                     <ul class="list-disc list-inside text-gray-600 space-y-1">
-                        ${summary.insights.map(insight => `<li>${insight}</li>`).join('')}
+                        ${summary.insights.map(insight => `<li>${escapeHtml(insight)}</li>`).join('')}
                     </ul>
                 </div>
             ` : ''}

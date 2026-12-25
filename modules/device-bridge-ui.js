@@ -133,8 +133,8 @@ class AIInfoUI {
           return `
             <li class="db-object-item">
               <span class="db-object-icon">${this._getObjectIcon(obj.type)}</span>
-              <span class="db-object-name">${obj.type}</span>
-              <span class="db-object-state">${obj.state || ''}</span>
+              <span class="db-object-name">${escapeHtml(obj.type)}</span>
+              <span class="db-object-state">${escapeHtml(obj.state)}</span>
               <span class="db-object-confidence">${confidence}%</span>
             </li>
           `;
@@ -307,7 +307,7 @@ class SnapshotsUI {
     
     container.innerHTML = `
       <div class="db-snapshot-main">
-        <img src="${snapshot.dataUrl}" alt="Snapshot" class="db-snapshot-img">
+        <img src="${escapeHtml(snapshot.dataUrl)}" alt="Snapshot" class="db-snapshot-img">
         <div class="db-snapshot-overlay">
           <div class="db-snapshot-status" style="background-color: ${style.bgColor}; color: ${style.color}">
             <i class="fas ${style.icon}"></i>
@@ -317,9 +317,9 @@ class SnapshotsUI {
         </div>
         ${snapshot.analysis ? `
           <div class="db-snapshot-analysis">
-            <p>${snapshot.analysis.alertMessage || ''}</p>
+            <p>${escapeHtml(snapshot.analysis.alertMessage)}</p>
             ${snapshot.analysis.detectedObjects ? `
-              <small>${snapshot.analysis.detectedObjects.join(', ')}</small>
+              <small>${escapeHtml(snapshot.analysis.detectedObjects.join(', '))}</small>
             ` : ''}
           </div>
         ` : ''}
@@ -353,7 +353,7 @@ class SnapshotsUI {
       
       return `
         <div class="db-snapshot-thumb" data-index="${index + 1}">
-          <img src="${snap.dataUrl}" alt="Snapshot at ${time}">
+          <img src="${escapeHtml(snap.dataUrl)}" alt="Snapshot at ${time}">
           <div class="db-snapshot-thumb-overlay" style="background-color: ${style.color}">
             <i class="fas ${style.icon}"></i>
           </div>
@@ -549,7 +549,7 @@ class LiveVideoUI {
     const objectsEl = document.getElementById('db-video-objects');
     if (objectsEl && aiData.objects) {
       objectsEl.innerHTML = aiData.objects.map(obj => 
-        `<span class="db-video-object-tag">${this._getObjectIcon(obj.type)} ${obj.type}</span>`
+        `<span class="db-video-object-tag">${this._getObjectIcon(obj.type)} ${escapeHtml(obj.type)}</span>`
       ).join('');
     }
   }
@@ -1724,7 +1724,7 @@ class DeviceBridgeUIController {
     const toast = document.createElement('div');
     toast.id = 'db-error-toast';
     toast.className = 'db-error-toast';
-    toast.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+    toast.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${escapeHtml(message)}`;
     document.body.appendChild(toast);
     
     setTimeout(() => toast.remove(), 5000);

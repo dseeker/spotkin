@@ -84,45 +84,36 @@ const DB_ICE_CONFIG_DEFAULT = {
   ]
 };
 
-// Cloudflare TURN configuration
-// To get fresh credentials, use the Cloudflare API:
-// curl -H "Authorization: Bearer YOUR_API_TOKEN" \
-//      -H "Content-Type: application/json" \
-//      -d '{"ttl": 86400}' \
-//      https://rtc.live.cloudflare.com/v1/turn/keys/YOUR_KEY_ID/credentials/generate-ice-servers
-const CLOUDFLARE_TURN_CONFIG = {
-  keyId: '64830439d3658d251a40c3d47b0b86b8',
-  apiToken: '644ba401614b5e204fdd5476798411f6e697ab047c85457aa69b3f4fbb54b54b',
-  apiUrl: 'https://rtc.live.cloudflare.com/v1/turn/keys/64830439d3658d251a40c3d47b0b86b8/credentials/generate-ice-servers'
-};
+// TURN credentials come from our Cloudflare Worker, which holds the API token.
+// Never put a Cloudflare token in this file: every visitor can read it.
+// Set to the deployed Worker's /turn URL and add its origin to connect-src in
+// index.html. Empty means STUN only.
+const TURN_CREDENTIALS_URL = '';
+
+const ICE_CACHE_MS = 60 * 60 * 1000; // 1 hour, well under the credential lifetime
 
 let DB_ICE_CONFIG = null;
+let dbIceConfigExpiresAt = 0;
 
 /**
- * Fetch fresh TURN credentials from Cloudflare API
- * Credentials expire after TTL (default 86400s = 24 hours)
+ * Fetch short-lived TURN credentials from the Worker.
+ * Returns null if not configured or on any failure.
  */
-async function fetchTurnCredentials() {
+async function fetchTurnCredentials(url = TURN_CREDENTIALS_URL) {
+  if (!url) return null;
   try {
-    const response = await fetch(CLOUDFLARE_TURN_CONFIG.apiUrl, {
+    const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${CLOUDFLARE_TURN_CONFIG.apiToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ ttl: 86400 }) // 24 hours
+      signal: AbortSignal.timeout(5000)
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      throw new Error(`HTTP ${response.status}`);
     }
 
-    const data = await response.json();
-    console.log('✅ Fetched fresh TURN credentials from Cloudflare');
-    return data;
+    return await response.json();
   } catch (err) {
-    console.warn('⚠️ Failed to fetch TURN credentials:', err);
-    console.warn('   Falling back to STUN-only configuration');
+    console.warn('⚠️ Failed to fetch TURN credentials, using STUN only:', err);
     return null;
   }
 }
@@ -131,19 +122,16 @@ async function fetchTurnCredentials() {
  * Initialize ICE configuration with TURN credentials
  * Call this before creating Peer connections
  */
-async function initIceConfig() {
-  if (DB_ICE_CONFIG) return DB_ICE_CONFIG;
+async function initIceConfig(url = TURN_CREDENTIALS_URL) {
+  if (DB_ICE_CONFIG && Date.now() < dbIceConfigExpiresAt) return DB_ICE_CONFIG;
 
-  const turnData = await fetchTurnCredentials();
-  
-  if (turnData && turnData.iceServers) {
-    // Use Cloudflare-provided ICE servers (includes TURN)
-    DB_ICE_CONFIG = { iceServers: turnData.iceServers };
-  } else {
-    // Fallback to STUN-only
-    DB_ICE_CONFIG = DB_ICE_CONFIG_DEFAULT;
-  }
-  
+  const turnData = await fetchTurnCredentials(url);
+
+  // A failure is not cached, so the next connection tries again
+  if (!turnData || !turnData.iceServers) return DB_ICE_CONFIG_DEFAULT;
+
+  DB_ICE_CONFIG = { iceServers: turnData.iceServers };
+  dbIceConfigExpiresAt = Date.now() + ICE_CACHE_MS;
   return DB_ICE_CONFIG;
 }
 
@@ -165,7 +153,7 @@ class DBConnectionManager {
   getPeer() { return this.peer; }
 
   async createHostSession() {
-    // Ensure ICE config is initialized (fetches fresh TURN credentials)
+    // Ensure ICE config is initialized (fetches TURN credentials)
     const iceConfig = await initIceConfig();
     
     this.peer = new Peer({ config: iceConfig });
@@ -185,7 +173,7 @@ class DBConnectionManager {
   }
 
   async joinSession(hostPeerId, token) {
-    // Ensure ICE config is initialized (fetches fresh TURN credentials)
+    // Ensure ICE config is initialized (fetches TURN credentials)
     const iceConfig = await initIceConfig();
     
     this.peer = new Peer({ config: iceConfig });
@@ -241,26 +229,26 @@ class DBConnectionManager {
 
   _setupHostListeners() {
     this.peer.on('connection', (conn) => {
+      let authenticated = false;
       conn.on('open', () => {
         conn.on('data', (raw) => {
+          // Once authenticated, _setupDataListeners handles this connection
+          if (authenticated) return;
           const msg = this._parseMessage(raw);
-          if (!msg) return;
-          
-          if (msg.type === 'auth') {
-            if (!this._validateToken(msg.token)) {
-              conn.send(JSON.stringify({ 
-                type: DB_MESSAGE_TYPES.ERROR, 
-                message: 'Invalid or expired token' 
-              }));
-              conn.close();
-              return;
-            }
-            this.connection = conn;
-            this._setupDataListeners(conn);
-            this.onStateChange?.('connected');
+          // Nothing is handled before the pairing token has been checked
+          if (!msg || msg.type !== 'auth') return;
+          if (!this._validateToken(msg.token)) {
+            conn.send(JSON.stringify({ 
+              type: DB_MESSAGE_TYPES.ERROR, 
+              message: 'Invalid or expired token' 
+            }));
+            conn.close();
             return;
           }
-          this.onMessage?.(msg);
+          authenticated = true;
+          this.connection = conn;
+          this._setupDataListeners(conn);
+          this.onStateChange?.('connected');
         });
       });
     });
@@ -539,9 +527,14 @@ class DBVideoStreamManager {
     this._onRemoteStream = null;
   }
 
-  listenForCall(peer, onStream) {
+  listenForCall(peer, onStream, isAllowed = () => false) {
     this._onRemoteStream = onStream;
     peer.on('call', (call) => {
+      // Answering sends the camera, so only the paired viewer may call
+      if (!isAllowed(call)) {
+        call.close();
+        return;
+      }
       this.call = call;
       call.answer(this.localStream);
       call.on('stream', (remoteStream) => {
@@ -694,7 +687,8 @@ class DeviceBridgeManager {
     const { peerId, token } = await this.conn.createHostSession();
     await this.qr.generate(peerId, token);
 
-    this.videoStream.listenForCall(this.conn.getPeer(), () => {});
+    this.videoStream.listenForCall(this.conn.getPeer(), () => {},
+      (call) => call.peer === this.conn.connection?.peer);
 
     return { peerId, token };
   }
@@ -1011,7 +1005,7 @@ if (typeof module !== 'undefined' && module.exports) {
         DBHistoryStore,
         fetchTurnCredentials,
         initIceConfig,
-        CLOUDFLARE_TURN_CONFIG,
+        TURN_CREDENTIALS_URL,
         DB_MESSAGE_TYPES,
         DB_VIEW_MODES,
         DB_BANDWIDTH_CONFIG,
@@ -1027,7 +1021,6 @@ if (typeof module !== 'undefined' && module.exports) {
     window.DBHistoryStore = DBHistoryStore;
     window.fetchTurnCredentials = fetchTurnCredentials;
     window.initIceConfig = initIceConfig;
-    window.CLOUDFLARE_TURN_CONFIG = CLOUDFLARE_TURN_CONFIG;
     window.DB_MESSAGE_TYPES = DB_MESSAGE_TYPES;
     window.DB_VIEW_MODES = DB_VIEW_MODES;
     window.DB_BANDWIDTH_CONFIG = DB_BANDWIDTH_CONFIG;
