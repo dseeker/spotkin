@@ -77,6 +77,7 @@
     <script src="utils/secure-storage.js"></script>
     <script src="utils/escape-html.js"></script>
     <script src="modules/vision.js"></script>
+    <script src="modules/frame-cache.js"></script>
     <!-- Custom CSS -->
     <link rel="stylesheet" href="styles.css">
 
@@ -533,6 +534,11 @@
                                     <option value="60000">60s</option>
                                 </select>
                             </div>
+                            <p class="w-full text-xs text-gray-400 mt-2">
+                                Snapshots and monitoring send camera images to an AI provider through Endemic Media Relay.
+                                <span id="ai-usage">AI requests today: 0</span>
+                                <span id="ai-skipped"></span>
+                            </p>
                         </div>
                     </div>
 

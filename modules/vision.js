@@ -1,9 +1,39 @@
 // Image analysis through Relay. No API key: Relay identifies this browser app
 // by its Origin. Never add a key to this file.
 const VISION_URL = 'https://llm.endemicmedia.com/v1/messages';
-const VISION_MODEL = 'deepseek-v4.1-flash';
+const VISION_MODEL = 'glm-5.3-flash';
+// Two, so that one slow answer does not halve the monitoring frequency
+const MAX_IN_FLIGHT = 2;
+const USAGE_KEY = 'spotkin-ai-usage';
 
 let visionPausedUntil = 0;
+let visionInFlight = 0;
+
+function visionBusy() {
+    return visionInFlight >= MAX_IN_FLIGHT;
+}
+
+// Requests sent from this browser today, shown on the page
+function visionUsage() {
+    const day = new Date().toISOString().slice(0, 10);
+    try {
+        const saved = JSON.parse(localStorage.getItem(USAGE_KEY));
+        if (saved && saved.day === day) return saved;
+    } catch { /* no storage or bad value: start again */ }
+    return { day, count: 0 };
+}
+
+function showVisionUsage(usage = visionUsage()) {
+    const element = typeof document !== 'undefined' && document.getElementById('ai-usage');
+    if (element) element.textContent = `AI requests today: ${usage.count}`;
+}
+
+function countVisionRequest() {
+    const usage = visionUsage();
+    usage.count += 1;
+    try { localStorage.setItem(USAGE_KEY, JSON.stringify(usage)); } catch { /* counter only */ }
+    showVisionUsage(usage);
+}
 
 function visionError(message, rateLimited = false) {
     const error = new Error(message);
@@ -19,6 +49,16 @@ async function analyzeImage(dataUrl, prompt) {
     const image = /^data:(image\/[a-z]+);base64,(.+)$/.exec(dataUrl);
     if (!image) throw visionError('Unsupported image');
 
+    countVisionRequest();
+    visionInFlight += 1;
+    try {
+        return await requestAnalysis(image, prompt);
+    } finally {
+        visionInFlight -= 1;
+    }
+}
+
+async function requestAnalysis(image, prompt) {
     const response = await fetch(VISION_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
@@ -49,6 +89,10 @@ async function analyzeImage(dataUrl, prompt) {
     return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
 
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => showVisionUsage());
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { analyzeImage };
+    module.exports = { analyzeImage, visionBusy, visionUsage };
 }

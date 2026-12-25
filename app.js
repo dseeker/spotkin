@@ -1424,10 +1424,30 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // PERFORMANCE OPTIMIZATION: Prevent rapid successive calls
-        // Never overlap requests, also while monitoring
-        if (isProcessingSnapshot) {
+        if (isProcessingSnapshot && !isMonitoring) {
             console.log('Snapshot already in progress, skipping...');
             return;
+        }
+
+        // Bounded overlap: skip this frame if the service has fallen behind
+        if (window.visionBusy()) {
+            console.log('AI analysis is behind, skipping this frame');
+            return;
+        }
+
+        // While monitoring, an unchanged picture keeps the last analysis.
+        // A manual snapshot is always sent.
+        let signature = null;
+        if (video.videoWidth) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
+            signature = frameSignature(canvas);
+            if (isMonitoring && frameCache.canReuse(signature)) {
+                document.getElementById('ai-skipped').textContent =
+                    `· ${frameCache.skipped} unchanged frames not sent`;
+                return;
+            }
         }
 
         // Clear any existing debounce timeout
@@ -1461,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Process the image with AI, passing the frame history
-            processImageWithAI(frameHistory).catch(error => {
+            processImageWithAI(frameHistory, 0, signature).catch(error => {
                 console.error('Error processing image with AI:', error);
             });
         } catch (error) {
@@ -1505,9 +1525,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Image upload functionality removed
 
+    let analysisSequence = 0;
+    let shownSequence = 0;
+    const frameCache = createFrameCache();
+
     // ENHANCED ERROR HANDLING: AI processing with retry logic
-    async function processImageWithAI(frameHistoryData, retryCount = 0) {
+    async function processImageWithAI(frameHistoryData, retryCount = 0, signature = null) {
         const maxRetries = 2;
+        const sequence = ++analysisSequence;
         
         try {
             // Load Advanced AI module for temporal analysis
@@ -1573,7 +1598,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     const aiResult = parseAIResponse(responseText);
                     // Add temporal analysis information to the result
                     aiResult.temporalAnalysis = temporalAnalysis;
+                    // A slower, older answer must not replace a newer one
+                    if (sequence < shownSequence) return;
+                    shownSequence = sequence;
                     displayResults(aiResult);
+                    if (signature) frameCache.store(signature, aiResult.alert?.type);
                     
                     // DEVICE BRIDGE INTEGRATION
                     // After AI analysis completes, forward result to any connected viewer
@@ -1609,12 +1638,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error(`AI API Error (attempt ${retryCount + 1}):`, error);
                 
                 // ENHANCED ERROR HANDLING: Retry logic with exponential backoff
-                if (retryCount < maxRetries && !error.rateLimited) {
+                // While monitoring, the next frame is the retry
+                if (retryCount < maxRetries && !error.rateLimited && !isMonitoring) {
                     const retryDelay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s delays
                     console.log(`Retrying AI request in ${retryDelay}ms...`);
                     
                     setTimeout(async () => {
-                        await processImageWithAI(frameHistoryData, retryCount + 1);
+                        await processImageWithAI(frameHistoryData, retryCount + 1, signature);
                     }, retryDelay);
                     
                     return; // Don't proceed to finally block yet
@@ -1634,7 +1664,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     userMessage += "Please try again later.";
                 }
                 
+                frameCache.clear();
                 showErrorState(userMessage);
+                // Nobody may be looking at the screen when monitoring stops working
+                if (error.rateLimited && isMonitoring) {
+                    window.playAlertSound?.('medium');
+                }
             })
             .finally(() => {
                 // Re-enable the button if not in monitoring mode
@@ -1770,6 +1805,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         isMonitoring = true;
+        frameCache.clear();
         updateMonitoringUI();
         
         // NOTIFICATION INTEGRATION: Send monitoring started notification
