@@ -43,6 +43,12 @@ function visionError(message, rateLimited = false) {
 
 // Sends one image and a prompt, returns the model's text
 async function analyzeImage(dataUrl, prompt) {
+    // Relay rejects localhost, so local development keeps using Puter or its mock
+    if (['localhost', '127.0.0.1'].includes(globalThis.location?.hostname)) {
+        await window.loadPuterJS?.().catch(() => {});
+        return window.puter.ai.chat(prompt, dataUrl, false, { model: 'gpt-4o-mini', stream: false });
+    }
+
     // The quota is shared, so do not keep calling after a rate limit
     if (Date.now() < visionPausedUntil) throw visionError('Rate limit reached', true);
 

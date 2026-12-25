@@ -84,3 +84,12 @@ test('counts each request sent', async (t) => {
   await analyzeImage(IMAGE, 'x');
   assert.strictEqual(visionUsage().count, 2);
 });
+
+test('localhost uses the local AI, never Relay', async (t) => {
+  global.location = { hostname: 'localhost' };
+  global.window = { puter: { ai: { chat: async () => 'local answer' } } };
+  t.after(() => { delete global.location; delete global.window; });
+  stubFetch({});
+  assert.strictEqual(await analyzeImage(IMAGE, 'x'), 'local answer');
+  assert.strictEqual(calls.length, 0);
+});
