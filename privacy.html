@@ -70,8 +70,8 @@
                     <i class="fas fa-check-circle mr-2"></i>Key Privacy Benefits
                 </h3>
                 <ul class="privacy-list text-green-700">
-                    <li>All AI processing happens locally on your device</li>
-                    <li>No camera feeds or images are transmitted to our servers</li>
+                    <li>Camera frames are sent to a third-party AI service (Puter.js) for analysis</li>
+                    <li>No camera feeds or images are stored on our own servers</li>
                     <li>Your data is encrypted and stored securely</li>
                     <li>You can export or delete all your data at any time</li>
                 </ul>
@@ -110,17 +110,16 @@
         <div class="privacy-section">
             <h2 class="privacy-heading">
                 <i class="fas fa-microchip text-indigo-600 mr-2"></i>
-                Local AI Processing
+                AI Processing
             </h2>
             <p class="privacy-text">
-                SpotKin uses artificial intelligence to analyze your camera feed, but this analysis happens entirely on your device:
+                SpotKin uses artificial intelligence to analyze your camera feed, and this analysis is done by an online service:
             </p>
             <ul class="privacy-list">
-                <li><strong>Local Processing:</strong> All AI analysis is performed locally using the Puter.js AI engine</li>
-                <li><strong>No Image Transmission:</strong> Camera images never leave your device</li>
-                <li><strong>Offline Capability:</strong> The app functions fully offline with cached AI models</li>
-                <li><strong>Privacy by Design:</strong> Technical architecture ensures data cannot be extracted</li>
-            </ul>
+                <li><strong>Online Processing:</strong> AI analysis is performed by the Puter.js AI service</li>
+                <li><strong>Image Transmission:</strong> Camera frames are sent from your device to that service for analysis</li>
+                <li><strong>Offline:</strong> AI analysis needs an internet connection</li>
+                            </ul>
         </div>
 
         <div class="privacy-section">
@@ -152,9 +151,8 @@
             <h3 class="privacy-subheading">Puter.js AI Service</h3>
             <ul class="privacy-list">
                 <li><strong>Purpose:</strong> Provides AI analysis capabilities when online</li>
-                <li><strong>Data Sent:</strong> Only processed analysis requests, no raw images</li>
-                <li><strong>Fallback:</strong> Local mock AI when service is unavailable</li>
-                <li><strong>Privacy Policy:</strong> <a href="https://puter.com/privacy" class="text-indigo-600 hover:underline">Puter Privacy Policy</a></li>
+                <li><strong>Data Sent:</strong> Camera frames (images) and the analysis prompt</li>
+                                <li><strong>Privacy Policy:</strong> <a href="https://puter.com/privacy" class="text-indigo-600 hover:underline">Puter Privacy Policy</a></li>
             </ul>
 
             <h3 class="privacy-subheading">Content Delivery Networks (CDNs)</h3>
@@ -218,7 +216,7 @@
             </p>
             <ul class="privacy-list">
                 <li>No personal information is collected from users of any age</li>
-                <li>Camera feeds are processed locally and never transmitted</li>
+                <li>Camera frames are sent to the AI service only for analysis</li>
                 <li>Parents retain full control over all monitoring data</li>
                 <li>The app complies with COPPA (Children's Online Privacy Protection Act)</li>
             </ul>
