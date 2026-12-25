@@ -229,26 +229,26 @@ class DBConnectionManager {
 
   _setupHostListeners() {
     this.peer.on('connection', (conn) => {
+      let authenticated = false;
       conn.on('open', () => {
         conn.on('data', (raw) => {
+          // Once authenticated, _setupDataListeners handles this connection
+          if (authenticated) return;
           const msg = this._parseMessage(raw);
-          if (!msg) return;
-          
-          if (msg.type === 'auth') {
-            if (!this._validateToken(msg.token)) {
-              conn.send(JSON.stringify({ 
-                type: DB_MESSAGE_TYPES.ERROR, 
-                message: 'Invalid or expired token' 
-              }));
-              conn.close();
-              return;
-            }
-            this.connection = conn;
-            this._setupDataListeners(conn);
-            this.onStateChange?.('connected');
+          // Nothing is handled before the pairing token has been checked
+          if (!msg || msg.type !== 'auth') return;
+          if (!this._validateToken(msg.token)) {
+            conn.send(JSON.stringify({ 
+              type: DB_MESSAGE_TYPES.ERROR, 
+              message: 'Invalid or expired token' 
+            }));
+            conn.close();
             return;
           }
-          this.onMessage?.(msg);
+          authenticated = true;
+          this.connection = conn;
+          this._setupDataListeners(conn);
+          this.onStateChange?.('connected');
         });
       });
     });
@@ -527,9 +527,14 @@ class DBVideoStreamManager {
     this._onRemoteStream = null;
   }
 
-  listenForCall(peer, onStream) {
+  listenForCall(peer, onStream, isAllowed = () => false) {
     this._onRemoteStream = onStream;
     peer.on('call', (call) => {
+      // Answering sends the camera, so only the paired viewer may call
+      if (!isAllowed(call)) {
+        call.close();
+        return;
+      }
       this.call = call;
       call.answer(this.localStream);
       call.on('stream', (remoteStream) => {
@@ -682,7 +687,8 @@ class DeviceBridgeManager {
     const { peerId, token } = await this.conn.createHostSession();
     await this.qr.generate(peerId, token);
 
-    this.videoStream.listenForCall(this.conn.getPeer(), () => {});
+    this.videoStream.listenForCall(this.conn.getPeer(), () => {},
+      (call) => call.peer === this.conn.connection?.peer);
 
     return { peerId, token };
   }
