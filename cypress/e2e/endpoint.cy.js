@@ -21,12 +21,9 @@ describe('AI Endpoint Interaction', () => {
       }
     };
 
-    // Stub the puter.ai.chat function before the action
+    // Stub the image analysis before the action
     cy.window().then((win) => {
-      // Ensure puter.ai exists, creating a mock if it doesn't
-      if (!win.puter) win.puter = {};
-      if (!win.puter.ai) win.puter.ai = {};
-      cy.stub(win.puter.ai, 'chat').resolves(JSON.stringify(mockResponse));
+      cy.stub(win, 'analyzeImage').resolves(JSON.stringify(mockResponse));
     });
 
     // Trigger the action that calls the AI
@@ -40,11 +37,9 @@ describe('AI Endpoint Interaction', () => {
   });
 
   it('should show an error state when the API call fails (network error)', () => {
-    // Stub the puter.ai.chat function to reject the promise
+    // Stub the image analysis to reject the promise
     cy.window().then((win) => {
-      if (!win.puter) win.puter = {};
-      if (!win.puter.ai) win.puter.ai = {};
-      cy.stub(win.puter.ai, 'chat').rejects(new Error('Network request failed'));
+      cy.stub(win, 'analyzeImage').rejects(new Error('Network request failed'));
     });
 
     // Trigger the action
@@ -56,11 +51,9 @@ describe('AI Endpoint Interaction', () => {
   });
 
   it('should show an error state when the AI returns an unparsable response', () => {
-    // Stub the puter.ai.chat function to return malformed JSON
+    // Stub the image analysis to return malformed JSON
     cy.window().then((win) => {
-      if (!win.puter) win.puter = {};
-      if (!win.puter.ai) win.puter.ai = {};
-      cy.stub(win.puter.ai, 'chat').resolves('This is not valid JSON');
+      cy.stub(win, 'analyzeImage').resolves('This is not valid JSON');
     });
 
     // Trigger the action
@@ -72,11 +65,9 @@ describe('AI Endpoint Interaction', () => {
   });
 
   it('should show an error state when the AI refuses to analyze the image', () => {
-    // Stub the puter.ai.chat function to return a refusal message
+    // Stub the image analysis to return a refusal message
     cy.window().then((win) => {
-      if (!win.puter) win.puter = {};
-      if (!win.puter.ai) win.puter.ai = {};
-      cy.stub(win.puter.ai, 'chat').resolves('I am unable to provide an analysis of this image.');
+      cy.stub(win, 'analyzeImage').resolves('I am unable to provide an analysis of this image.');
     });
 
     // Trigger the action

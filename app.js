@@ -1424,7 +1424,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // PERFORMANCE OPTIMIZATION: Prevent rapid successive calls
-        if (isProcessingSnapshot && !isMonitoring) {
+        // Never overlap requests, also while monitoring
+        if (isProcessingSnapshot) {
             console.log('Snapshot already in progress, skipping...');
             return;
         }
@@ -1449,7 +1450,9 @@ document.addEventListener('DOMContentLoaded', function() {
             canvasContext.drawImage(video, 0, 0, canvas.width, canvas.height);
 
             // PERFORMANCE OPTIMIZATION: Compress image for AI analysis
-            const compressedImageData = compressImageForAI(canvas);
+            const compressedImageData = compressImageForAI(canvas, {
+                maxDimension: 768, quality: 0.8, preferWebP: false
+            });
 
             // Add current frame to history and maintain size (store compressed version)
             frameHistory.push(compressedImageData);
@@ -1507,9 +1510,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const maxRetries = 2;
         
         try {
-            // Ensure Puter.js is loaded before proceeding
-            await ensurePuterLoaded();
-            
             // Load Advanced AI module for temporal analysis
             const advancedAI = await loadAdvancedAI();
             
@@ -1523,22 +1523,14 @@ document.addEventListener('DOMContentLoaded', function() {
             // Get the current (latest) frame for AI analysis
             const currentImageData = frameHistoryData[frameHistoryData.length - 1];
 
-            // Optional parameters for the AI
-            const options = {
-                model: 'gpt-4o-mini', // Default model, using the most affordable option
-                stream: false // We want the complete response at once
-            };
-
-            // Call Puter AI vision API
-            console.log(`Sending image to Puter AI... (attempt ${retryCount + 1})`);
+            console.log(`Sending image for analysis... (attempt ${retryCount + 1})`);
 
             // Disable the button during processing (only if not in monitoring mode)
             if (!isMonitoring) {
                 takeSnapshotBtn.disabled = true;
             }
 
-            // Use Puter's AI chat API with the current frame
-            puter.ai.chat(prompt, currentImageData, false, options)
+            window.analyzeImage(currentImageData, prompt)
             .then(response => {
                 console.log("AI Response:", response);
                 console.log("AI Response type:", typeof response);
@@ -1617,7 +1609,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error(`AI API Error (attempt ${retryCount + 1}):`, error);
                 
                 // ENHANCED ERROR HANDLING: Retry logic with exponential backoff
-                if (retryCount < maxRetries) {
+                if (retryCount < maxRetries && !error.rateLimited) {
                     const retryDelay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s delays
                     console.log(`Retrying AI request in ${retryDelay}ms...`);
                     
@@ -1632,7 +1624,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 const errorMessage = error.message || 'Unknown error';
                 let userMessage = "Error connecting to AI service. ";
                 
-                if (errorMessage.includes('network') || errorMessage.includes('fetch')) {
+                if (error.rateLimited) {
+                    userMessage = 'AI analysis is paused: the usage limit was reached. Keep watching yourself and try again later.';
+                } else if (errorMessage.includes('network') || errorMessage.includes('fetch')) {
                     userMessage += "Please check your internet connection and try again.";
                 } else if (errorMessage.includes('quota') || errorMessage.includes('limit')) {
                     userMessage += "Service temporarily unavailable. Please try again in a few moments.";
