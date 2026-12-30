@@ -55,9 +55,10 @@ describe('User Preferences Panel (Final)', () => {
     cy.get('#movement-threshold-value').should('contain', '1000');
     
     // Change threshold
+    // A range input cannot be typed into: set its value and fire input
     cy.get('#movement-threshold')
-      .clear({ force: true })
-      .type('1500', { force: true });
+      .invoke('val', '1500')
+      .trigger('input', { force: true });
     
     cy.get('#movement-threshold-value').should('contain', '1500');
     
@@ -68,9 +69,10 @@ describe('User Preferences Panel (Final)', () => {
     cy.get('#movement-threshold').should('have.value', '1500');
     
     // Reset back
+    // A range input cannot be typed into: set its value and fire input
     cy.get('#movement-threshold')
-      .clear({ force: true })
-      .type('1000', { force: true });
+      .invoke('val', '1000')
+      .trigger('input', { force: true });
     cy.savePreferences();
   });
 

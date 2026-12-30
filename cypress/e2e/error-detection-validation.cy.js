@@ -237,7 +237,7 @@ describe('Error Detection Validation', () => {
       // Standard user workflow
       cy.get('#preferences-btn').click();
       cy.wait(1000);
-      cy.get('#refresh-rate').select('5000');
+      cy.get('#default-refresh-rate').select('5000');
       cy.get('#movement-threshold').invoke('val', '0.4').trigger('input');
       cy.get('#notifications-enabled').check({ force: true });
       cy.get('#preferences-save').click();

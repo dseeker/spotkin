@@ -104,7 +104,9 @@ describe('Feedback Collection System Tests', () => {
                 
                 // Should now show feedback modal
                 cy.get('#feedback-modal').should('exist');
-                expect(feedback.isEnabled).to.be.true;
+                cy.then(() => {
+                    expect(feedback.isEnabled).to.be.true;
+                });
             });
         });
     });
@@ -312,11 +314,13 @@ describe('Feedback Collection System Tests', () => {
                 
                 cy.wait(2100); // Wait for detection
                 
-                // Should detect frustration
-                const frustrationEvents = feedback.sessionData.actions.filter(
-                    action => action.type === 'frustration_detected'
-                );
-                expect(frustrationEvents.length).to.be.greaterThan(0);
+                // Should detect frustration (checked after the wait, not while queuing it)
+                cy.then(() => {
+                    const frustrationEvents = feedback.sessionData.actions.filter(
+                        action => action.type === 'frustration_detected'
+                    );
+                    expect(frustrationEvents.length).to.be.greaterThan(0);
+                });
             });
         });
     });
@@ -511,7 +515,7 @@ describe('Feedback Collection System Tests', () => {
                 
                 // Modal should be responsive
                 cy.get('#feedback-modal').should('exist');
-                cy.get('#feedback-modal .grid-cols-3').should('have.class', 'grid-cols-2');
+                cy.get('#feedback-modal #feedback-types').should('have.class', 'grid-cols-2');
             });
         });
 

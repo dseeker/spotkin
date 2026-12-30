@@ -83,7 +83,11 @@ describe('Monitoring Zone Selection Feature', () => {
       
       // Open preferences first
       cy.get('#preferences-btn').click();
-      cy.get('#zones-enabled').check();
+      // The settings dialog scrolls; bring the checkbox into view first
+      // (below the upgrade banner that covers the top of the screen on a first visit)
+      cy.get('#zones-enabled')
+        .scrollIntoView({ offset: { top: -200, left: 0 } })
+        .check({ scrollBehavior: 'center' });
       
       // Update zone list after enabling zones
       cy.window().then(() => {

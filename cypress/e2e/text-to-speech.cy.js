@@ -2,6 +2,9 @@ describe('Text-to-Speech System', () => {
   beforeEach(() => {
     cy.visit('/');
     cy.wait(2000); // Wait for app initialization
+    // The voice button sits in the camera controls, shown once the camera runs
+    cy.get('#start-camera-btn').click();
+    cy.get('#camera-controls').should('not.have.class', 'hidden');
   });
 
   it('should display voice alerts toggle button in camera controls', () => {
@@ -89,7 +92,7 @@ describe('Text-to-Speech System', () => {
     cy.window().then((win) => {
       // Mock console.log to capture TTS attempts
       const consoleLogs = [];
-      cy.stub(console, 'log').callsFake((message) => {
+      cy.stub(win.console, 'log').callsFake((message) => {
         consoleLogs.push(message);
       });
 
@@ -154,6 +157,7 @@ describe('Text-to-Speech System', () => {
     // Reload page
     cy.reload();
     cy.wait(2000);
+    cy.get('#start-camera-btn').click();
     
     // Button should remember its state (though it defaults to off for security)
     cy.get('#voice-alerts-toggle').should('be.visible');
@@ -168,9 +172,10 @@ describe('Text-to-Speech System', () => {
   it('should have proper accessibility attributes', () => {
     // Check button has proper ARIA attributes
     cy.get('#voice-alerts-toggle')
-      .should('have.attr', 'title')
+      .should('have.attr', 'title');
+    cy.get('#voice-alerts-toggle')
       .should('be.visible')
-      .should('not.have.attr', 'disabled');
+      .and('not.have.attr', 'disabled');
       
     // Button should be keyboard accessible
     cy.get('#voice-alerts-toggle').focus().type('{enter}');
@@ -187,7 +192,7 @@ describe('Text-to-Speech System', () => {
       
       // Mock high severity AI response
       const mockAIResponse = {
-        alert: { type: 'danger' },
+        alert: { type: 'danger', message: 'Child near the stairs' },
         hasPetsOrBabies: true
       };
       

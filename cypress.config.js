@@ -9,8 +9,9 @@ module.exports = defineConfig({
     },
     supportFile: "cypress/support/commands.js",
     baseUrl: "http://localhost:3000",
-    // Tests must never reach the paid AI service
-    blockHosts: "llm.endemicmedia.com",
+    // Tests must never reach live AI or speech services. Puter also opens a
+    // sign-in dialog over the page, which would block clicks.
+    blockHosts: ["llm.endemicmedia.com", "js.puter.com", "api.puter.com", "text.pollinations.ai"],
     specPattern: "cypress/e2e/**/*.cy.{js,jsx,ts,tsx}",
     
     // Enhanced screenshot and video settings

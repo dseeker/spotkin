@@ -8,7 +8,7 @@ describe('Core Functionality Tests', () => {
 
   it('should load the application successfully', () => {
     // Check that main elements are present
-    cy.get('#camera-section').should('exist');
+    cy.get('#camera-container').should('exist');
     cy.get('#results-container').should('exist');
     cy.get('#tab-current').should('exist');
     cy.get('#tab-history').should('exist');
@@ -28,10 +28,11 @@ describe('Core Functionality Tests', () => {
   });
 
   it('should open and close help modal', () => {
+    // The help button opens the FAQ interface
     cy.get('#help-btn').click({ force: true });
-    cy.get('#help-modal').should('not.have.class', 'hidden');
-    cy.get('#help-close').click({ force: true });
-    cy.get('#help-modal').should('have.class', 'hidden');
+    cy.get('#faq-interface').should('exist').and('not.have.class', 'hidden');
+    cy.get('#faq-close').click({ force: true });
+    cy.get('#faq-interface').should('have.class', 'hidden');
   });
 
   it('should open and close preferences modal', () => {

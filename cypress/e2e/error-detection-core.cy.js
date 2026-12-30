@@ -29,7 +29,7 @@ describe('Error Detection Core', () => {
       cy.wait(1000);
       
       // These actions used to cause "Cannot read properties of undefined" errors
-      cy.get('body').click(); // Click outside modal (tests preferencesModal listener)
+      cy.get('#preferences-modal').click(10, 10); // Click outside modal (tests preferencesModal listener)
       cy.wait(500);
       
       cy.get('#preferences-btn').click();
@@ -103,7 +103,7 @@ describe('Error Detection Core', () => {
       cy.get('#movement-threshold').invoke('val', '0.3').trigger('input');
       cy.wait(100);
       
-      cy.get('#refresh-rate').select('10000');
+      cy.get('#default-refresh-rate').select('10000');
       cy.wait(100);
       
       cy.get('#preferences-save').click();

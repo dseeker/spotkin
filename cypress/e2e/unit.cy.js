@@ -192,8 +192,8 @@ describe('Unit Tests for Temporal Analysis', () => {
       
       expect(prompt).to.include('Temporal Context');
       expect(prompt).to.include('Significant changes detected');
-      expect(prompt).to.include('high movement level');
-      expect(prompt).to.include('movement has been detected');
+      expect(prompt).to.include('Movement Analysis: high movement detected');
+      expect(prompt).to.include('MOVEMENT DETECTED - Pay extra attention to dynamic hazards');
     });
   });
 
@@ -210,8 +210,8 @@ describe('Unit Tests for Temporal Analysis', () => {
       
       expect(prompt).to.include('Temporal Context');
       expect(prompt).to.include('Scene appears stable');
-      expect(prompt).to.include('low movement level');
-      expect(prompt).to.include('scene appears stable');
+      expect(prompt).to.include('Movement Analysis: low movement detected');
+      expect(prompt).to.include('STABLE SCENE - Focus on static hazards');
     });
   });
 });
@@ -230,7 +230,7 @@ describe('Setup Wizard Unit Tests', () => {
       const wizard = new win.SetupWizard();
       
       expect(wizard.currentStep).to.equal(1);
-      expect(wizard.totalSteps).to.equal(4);
+      expect(wizard.totalSteps).to.equal(5);
       expect(wizard.setupData.monitorType).to.be.null;
       expect(wizard.setupData.cameraPosition).to.be.null;
       expect(wizard.setupData.monitoringZones).to.be.an('array').and.be.empty;
@@ -258,6 +258,8 @@ describe('Setup Wizard Unit Tests', () => {
   it('should validate monitor type selection correctly', () => {
     cy.window().then((win) => {
       const wizard = new win.SetupWizard();
+      // Step 1 is the safety disclaimer; the monitor type is chosen on step 2
+      wizard.currentStep = 2;
       
       // Initially no monitor type selected
       expect(wizard.validateCurrentStep()).to.be.false;

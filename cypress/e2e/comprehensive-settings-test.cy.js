@@ -1,6 +1,9 @@
 describe('Comprehensive Settings Dialog Testing', () => {
+    // Scroll controls of the long settings dialog into the middle of the screen
+    const inView = { offset: { top: -200, left: 0 } };
+
     beforeEach(() => {
-        cy.visit('http://localhost:3000');
+        cy.visit('/');
         cy.wait(2000); // Wait for page to fully load
     });
 
@@ -42,6 +45,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
         it('should change analysis sensitivity settings', () => {
             // Test sensitivity dropdown
             cy.get('#analysis-sensitivity')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('have.value', 'medium') // default value
                 .select('low')
@@ -59,6 +63,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
         it('should toggle alert checkboxes', () => {
             // Test movement alerts
             cy.get('#alert-movement')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked') // should be checked by default
                 .uncheck()
@@ -68,6 +73,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
             // Test safety alerts  
             cy.get('#alert-safety')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked')
                 .uncheck()
@@ -77,6 +83,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
             // Test unusual activity alerts
             cy.get('#alert-unusual')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked')
                 .uncheck()
@@ -88,12 +95,14 @@ describe('Comprehensive Settings Dialog Testing', () => {
         it('should toggle sound alert settings', () => {
             // Test sound on radio button
             cy.get('#sound-on')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked') // should be checked by default
                 .check(); // ensure it's checked
 
             // Test sound off radio button
             cy.get('#sound-off')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked')
                 .check()
@@ -122,6 +131,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
         it('should change default refresh rate', () => {
             cy.get('#default-refresh-rate')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('have.value', '10000') // default 10 seconds
                 .select('5000')
@@ -138,6 +148,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
         it('should adjust movement threshold slider', () => {
             cy.get('#movement-threshold')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('have.value', '1000') // default value
                 .invoke('val', 500)
@@ -170,6 +181,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
         it('should enable and configure push notifications', () => {
             // Enable notifications
             cy.get('#notifications-enabled')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked') // should be unchecked by default
                 .check()
@@ -180,6 +192,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
             
             // Test individual notification types
             cy.get('#notify-danger')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked')
                 .uncheck()
@@ -188,6 +201,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
                 .should('be.checked');
                 
             cy.get('#notify-safety')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked')
                 .uncheck()
@@ -196,12 +210,14 @@ describe('Comprehensive Settings Dialog Testing', () => {
                 .should('be.checked');
                 
             cy.get('#notify-activity')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked')
                 .check()
                 .should('be.checked');
                 
             cy.get('#notify-monitoring')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked')
                 .uncheck()
@@ -223,6 +239,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
             
             // Test notification button
             cy.get('#test-notification')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('contain', 'Test Notification')
                 .click();
@@ -252,6 +269,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
         it('should enable and configure monitoring zones', () => {
             // Enable zones
             cy.get('#zones-enabled')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked')
                 .check()
@@ -262,15 +280,17 @@ describe('Comprehensive Settings Dialog Testing', () => {
             
             // Test zone management buttons
             cy.get('#add-zone')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', '+ Add Zone');
+                .should('contain', 'Add monitoring zone');
                 
             cy.get('#clear-zones')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', 'Clear All');
+                .should('contain', 'Clear all zones');
                 
             // Test zone list container
-            cy.get('#zone-list').should('be.visible');
+            cy.get('#zone-list').scrollIntoView(inView).should('be.visible');
         });
 
         it('should hide zone controls when disabled', () => {
@@ -296,8 +316,9 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
         it('should access setup wizard from settings', () => {
             cy.get('#rerun-setup-wizard')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', 'Re-run Setup Wizard');
+                .should('contain', 'Run Setup Wizard');
                 // Note: Clicking this might open the setup wizard
         });
     });
@@ -314,34 +335,40 @@ describe('Comprehensive Settings Dialog Testing', () => {
 
         it('should display sync status information', () => {
             cy.get('#sync-status-display')
+                .scrollIntoView(inView)
                 .should('be.visible');
                 
             cy.get('#sync-status-indicator')
+                .scrollIntoView(inView)
                 .should('be.visible');
                 
-            cy.get('#queue-snapshots').should('be.visible');
-            cy.get('#queue-timeline').should('be.visible');
-            cy.get('#queue-alerts').should('be.visible');
-            cy.get('#queue-preferences').should('be.visible');
+            cy.get('#queue-snapshots').scrollIntoView(inView).should('be.visible');
+            cy.get('#queue-timeline').scrollIntoView(inView).should('be.visible');
+            cy.get('#queue-alerts').scrollIntoView(inView).should('be.visible');
+            cy.get('#queue-preferences').scrollIntoView(inView).should('be.visible');
         });
 
         it('should have functional sync control buttons', () => {
             cy.get('#manual-sync-btn')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', 'Manual Sync');
+                .should('contain', 'Sync Now');
                 
             cy.get('#view-sync-details-btn')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', 'View Details');
+                .should('contain', 'View Sync Details');
                 
             cy.get('#clear-sync-queue-btn')
+                .scrollIntoView(inView)
                 .should('be.visible')
-                .should('contain', 'Clear Queue');
+                .should('contain', 'Clear Sync Queue');
         });
 
         it('should configure sync preferences', () => {
             // Test auto-sync setting
             cy.get('#auto-sync-enabled')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('be.checked') // should be enabled by default
                 .uncheck()
@@ -351,6 +378,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
                 
             // Test WiFi-only sync
             cy.get('#wifi-only-sync')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked')
                 .check()
@@ -360,6 +388,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
                 
             // Test battery saver sync
             cy.get('#battery-saver-sync')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('not.be.checked')
                 .check()
@@ -410,7 +439,8 @@ describe('Comprehensive Settings Dialog Testing', () => {
             cy.window().then((win) => {
                 if (win.Notification) {
                     cy.stub(win.Notification, 'requestPermission').resolves('granted').as('notificationRequest');
-                    win.Notification.permission = 'default';
+                    // permission is read-only, so it has to be redefined, not assigned
+                    Object.defineProperty(win.Notification, 'permission', { configurable: true, get: () => 'default' });
                 }
             });
             
@@ -470,6 +500,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
             
             // Use reset button (if functional)
             cy.get('#preferences-reset')
+                .scrollIntoView(inView)
                 .should('be.visible')
                 .should('contain', 'Reset to Default');
                 // Note: The reset functionality would need to be implemented
@@ -523,6 +554,7 @@ describe('Comprehensive Settings Dialog Testing', () => {
             
             formElements.forEach(selector => {
                 cy.get(selector)
+                    .scrollIntoView(inView)
                     .should('be.visible')
                     .should('not.be.disabled');
             });

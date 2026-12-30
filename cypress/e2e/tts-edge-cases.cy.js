@@ -2,6 +2,9 @@ describe('TTS Edge Cases and Error Handling', () => {
   beforeEach(() => {
     cy.visit('/');
     cy.wait(2000); // Wait for app initialization
+    // The voice button sits in the camera controls, shown once the camera runs
+    cy.get('#start-camera-btn').click();
+    cy.get('#camera-controls').should('not.have.class', 'hidden');
   });
 
   it('should handle empty alert messages gracefully', () => {
@@ -39,7 +42,7 @@ describe('TTS Edge Cases and Error Handling', () => {
       
       // Mock console.log to capture attempts
       const consoleLogs = [];
-      cy.stub(console, 'log').callsFake((message) => {
+      cy.stub(win.console, 'log').callsFake((message) => {
         consoleLogs.push(message);
       });
 
@@ -143,14 +146,18 @@ describe('TTS Edge Cases and Error Handling', () => {
       // Start with voice alerts enabled
       cy.get('#voice-alerts-toggle').click();
       
-      // Change preference programmatically (simulating external change)
-      win.userPreferences.voiceAlerts = false;
+      // Change preference programmatically (simulating external change), after the click above
+      cy.then(() => {
+        win.userPreferences.voiceAlerts = false;
+      });
       
       // Button should reflect the change when clicked again
       cy.get('#voice-alerts-toggle').click();
       cy.get('#voice-alerts-toggle i').should('have.class', 'fa-volume-up'); // Should be on now
       
-      expect(win.userPreferences.voiceAlerts).to.be.true;
+      cy.then(() => {
+        expect(win.userPreferences.voiceAlerts).to.be.true;
+      });
     });
   });
 
@@ -213,9 +220,10 @@ describe('TTS Edge Cases and Error Handling', () => {
     
     // Check accessibility attributes are maintained
     cy.get('#voice-alerts-toggle')
-      .should('have.attr', 'title')
+      .should('have.attr', 'title');
+    cy.get('#voice-alerts-toggle')
       .should('be.visible')
-      .should('not.have.attr', 'disabled');
+      .and('not.have.attr', 'disabled');
       
     // Keyboard navigation should still work
     cy.get('#voice-alerts-toggle').focus().type('{enter}');
