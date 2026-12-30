@@ -1377,7 +1377,8 @@ class DeviceBridgeUIController {
       .db-fab.hidden { display: none; }
       
       /* Hidden utility */
-      .hidden { display: none !important; }
+      /* Scoped: a global .hidden !important rule overrode the page's "hidden md:block" */
+      [class^="db-"].hidden, [id^="db-"].hidden { display: none !important; }
       
       /* Responsive */
       @media (max-width: 640px) {

@@ -2437,6 +2437,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('🔧 Modal display style:', window.getComputedStyle(preferencesModal).display);
         try {
             applyPreferencesToUI(); // Refresh form with current settings
+            updateSyncStatusDisplay(); // Otherwise queue counts are up to 10s old
             console.log('✅ applyPreferencesToUI() completed successfully');
         } catch (error) {
             console.error('❌ Error applying preferences to UI:', error);
@@ -3385,6 +3386,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     console.log('✅ SpotKin application fully initialized');
+    window.appReady = true;
 });
 
 // PWA Capabilities and Offline Management
@@ -3677,7 +3679,8 @@ function handleSharedContent({ title, text, url }) {
     
     // Show notification about shared content
     const notification = document.createElement('div');
-    notification.className = 'fixed top-4 right-4 bg-green-600 text-white p-4 rounded-lg shadow-lg z-50 max-w-sm';
+    // Above the connection indicator, which otherwise covers the close button
+    notification.className = 'fixed top-4 right-4 bg-green-600 text-white p-4 rounded-lg shadow-lg z-[60] max-w-sm';
     notification.innerHTML = `
         <div class="flex items-start">
             <i class="fas fa-share-alt mr-2 mt-1"></i>
@@ -3943,11 +3946,11 @@ function handleAppShortcut(shortcut) {
                 break;
             case 'settings':
                 console.log('🔥 Executing settings shortcut');
-                const settingsTab = document.getElementById('tab-settings');
-                if (settingsTab) {
-                    settingsTab.click();
+                const settingsBtn = document.getElementById('preferences-btn');
+                if (settingsBtn) {
+                    settingsBtn.click();
                 } else {
-                    console.warn('⚠️ Settings tab not available');
+                    console.warn('⚠️ Settings button not available');
                 }
                 break;
             default:
@@ -5186,6 +5189,10 @@ class BackgroundSyncManager {
 
         try {
             this.syncInProgress = true;
+            // .ready never resolves when no service worker is registered
+            if (!(await navigator.serviceWorker.getRegistration())) {
+                return await this.fallbackSync();
+            }
             const registration = await navigator.serviceWorker.ready;
             
             if ('sync' in registration) {
