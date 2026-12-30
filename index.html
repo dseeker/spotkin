@@ -1048,94 +1048,6 @@
         </div>
     </div>
 
-    <!-- Feedback Modal -->
-    <div id="feedback-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
-            <!-- Feedback Header -->
-            <div class="flex items-center justify-between p-6 border-b">
-                <div>
-                    <h2 class="text-xl font-semibold text-gray-900">💬 Share Your Feedback</h2>
-                    <p class="text-gray-600 mt-1">Help us make SpotKin better for everyone!</p>
-                </div>
-                <button id="feedback-modal-close" class="text-gray-400 hover:text-gray-600">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-            </div>
-
-            <!-- Feedback Form -->
-            <div class="p-6">
-                <form id="feedback-form" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">
-                            How would you rate your experience with SpotKin?
-                        </label>
-                        <div class="flex space-x-2" id="rating-stars">
-                            <button type="button" class="rating-star text-2xl text-gray-300 hover:text-yellow-400" data-rating="1">⭐</button>
-                            <button type="button" class="rating-star text-2xl text-gray-300 hover:text-yellow-400" data-rating="2">⭐</button>
-                            <button type="button" class="rating-star text-2xl text-gray-300 hover:text-yellow-400" data-rating="3">⭐</button>
-                            <button type="button" class="rating-star text-2xl text-gray-300 hover:text-yellow-400" data-rating="4">⭐</button>
-                            <button type="button" class="rating-star text-2xl text-gray-300 hover:text-yellow-400" data-rating="5">⭐</button>
-                        </div>
-                        <input type="hidden" id="rating-value" name="rating" value="">
-                    </div>
-
-                    <div>
-                        <label for="feedback-type" class="block text-sm font-medium text-gray-700 mb-2">
-                            What best describes your feedback?
-                        </label>
-                        <select id="feedback-type" name="type" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            <option value="">Select feedback type...</option>
-                            <option value="bug">🐛 Bug Report</option>
-                            <option value="feature">💡 Feature Request</option>
-                            <option value="improvement">🔧 Improvement Suggestion</option>
-                            <option value="praise">👏 Positive Feedback</option>
-                            <option value="question">❓ Question/Help</option>
-                            <option value="other">📝 Other</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="feedback-text" class="block text-sm font-medium text-gray-700 mb-2">
-                            Tell us more (optional)
-                        </label>
-                        <textarea id="feedback-text" name="feedback" rows="3"
-                                class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                placeholder="What did you like? What could be better? Any suggestions?"></textarea>
-                    </div>
-
-                    <div>
-                        <label for="feedback-email" class="block text-sm font-medium text-gray-700 mb-2">
-                            Email (optional - for follow-up)
-                        </label>
-                        <input type="email" id="feedback-email" name="email"
-                               class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                               placeholder="your@email.com">
-                    </div>
-
-                    <div class="bg-blue-50 border border-blue-200 rounded-md p-3">
-                        <p class="text-xs text-blue-700">
-                            <i class="fas fa-shield-alt mr-1"></i>
-                            Your feedback helps us improve SpotKin. We respect your privacy and won't spam you.
-                        </p>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Feedback Actions -->
-            <div class="flex justify-between items-center p-6 border-t bg-gray-50">
-                <button id="feedback-cancel" class="text-gray-600 hover:text-gray-800">
-                    Maybe later
-                </button>
-                <div class="space-x-3">
-                    <button id="feedback-submit" class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 flex items-center">
-                        <i class="fas fa-paper-plane mr-2"></i>
-                        Send Feedback
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Setup Wizard Modal -->
     <div id="setup-wizard" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-full overflow-y-auto">
@@ -2143,12 +2055,6 @@
                 mobileFeedbackBtn.addEventListener('click', () => {
                     window.feedbackSystem.showFeedbackModal();
                 });
-            }
-
-            // Hide our custom modal since we're using the existing system
-            const customModal = document.getElementById('feedback-modal');
-            if (customModal) {
-                customModal.style.display = 'none';
             }
         });
     </script>
