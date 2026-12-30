@@ -1,19 +1,19 @@
 describe('Settings and Help Button Functionality', () => {
     beforeEach(() => {
-        cy.visit('http://localhost:3000');
+        // Capture console logs from the start, so start-up messages are included
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                win.testLogs = [];
+                const originalLog = win.console.log;
+                win.console.log = (...args) => {
+                    win.testLogs.push(args.join(' '));
+                    originalLog.apply(win.console, args);
+                };
+            }
+        });
         
         // Wait for page to fully load
         cy.wait(2000);
-        
-        // Setup console log capture
-        cy.window().then((win) => {
-            win.testLogs = [];
-            const originalLog = win.console.log;
-            win.console.log = (...args) => {
-                win.testLogs.push(args.join(' '));
-                originalLog.apply(win.console, args);
-            };
-        });
     });
 
     describe('Settings Button', () => {
@@ -67,7 +67,8 @@ describe('Settings and Help Button Functionality', () => {
             cy.get('#preferences-modal')
                 .should('contain', 'SpotKin Settings')
                 .should('contain', 'Analysis Sensitivity')
-                .should('contain', 'Alert Settings');
+                .should('contain', 'Alert Types')
+                .should('contain', 'Sound Alerts');
         });
 
         it('should be able to close the modal', () => {
@@ -193,7 +194,7 @@ describe('Settings and Help Button Functionality', () => {
             cy.get('#help-modal').should('be.visible');
             
             // Close modal using close button
-            cy.get('#help-close').click();
+            cy.get('#help-modal-close').click();
             
             // Verify modal is closed
             cy.get('#help-modal').should('not.be.visible');
@@ -217,7 +218,7 @@ describe('Settings and Help Button Functionality', () => {
             cy.get('#help-modal').should('be.visible');
             
             // Close help modal
-            cy.get('#help-close').click();
+            cy.get('#help-modal-close').click();
             cy.get('#help-modal').should('not.be.visible');
         });
 
@@ -240,7 +241,7 @@ describe('Settings and Help Button Functionality', () => {
             
             cy.wait(500);
             cy.get('#help-modal').should('be.visible');
-            cy.get('#help-close').click();
+            cy.get('#help-modal-close').click();
         });
     });
 
@@ -254,7 +255,7 @@ describe('Settings and Help Button Functionality', () => {
             // Click help button  
             cy.get('#help-btn').click();
             cy.wait(500);
-            cy.get('#help-close').click();
+            cy.get('#help-modal-close').click();
             
             // Verify comprehensive logging
             cy.window().then((win) => {

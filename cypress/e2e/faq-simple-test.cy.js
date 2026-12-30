@@ -77,7 +77,7 @@ describe('FAQ System - Essential Tests', () => {
                 // Check for camera troubleshooting
                 const cameraQuestion = faq.getQuestionById('camera-not-working');
                 expect(cameraQuestion).to.exist;
-                expect(cameraQuestion.answer).to.contain('permission');
+                expect(cameraQuestion.answer).to.contain('Check Permissions');
                 
                 // Check for performance issues
                 const performanceQuestion = faq.getQuestionById('slow-performance');

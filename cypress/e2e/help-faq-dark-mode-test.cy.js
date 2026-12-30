@@ -26,7 +26,7 @@ describe('Help & FAQ Dark Mode Analysis', () => {
         cy.screenshot('help-faq-getting-started-dark', { capture: 'viewport' });
         
         // Click on another category
-        cy.get('[data-category="technical"]').click();
+        cy.get('[data-category="technical-issues"]').click();
         cy.wait(500);
         cy.screenshot('help-faq-technical-dark', { capture: 'viewport' });
         

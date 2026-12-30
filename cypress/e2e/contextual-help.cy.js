@@ -17,31 +17,35 @@ describe('Contextual Help System Tests', () => {
         
         cy.wait(3000); // Wait for help system to load
         cy.viewport(1280, 720);
+        
+        // Camera controls stay hidden until the camera is started
+        cy.get('#start-camera-btn').click();
+        cy.get('#camera-controls').should('be.visible');
     });
 
     describe('✅ Basic Tooltip Functionality', () => {
         it('should initialize fallback tooltips for key elements', () => {
             // Check that key elements have tooltip attributes
             cy.get('#take-snapshot')
-                .should('have.attr', 'data-tooltip')
-                .and('have.class', 'tooltip');
+                .should('have.class', 'tooltip')
+                .and('have.attr', 'data-tooltip');
                 
             cy.get('#toggle-monitoring')
-                .should('have.attr', 'data-tooltip')
-                .and('have.class', 'tooltip');
+                .should('have.class', 'tooltip')
+                .and('have.attr', 'data-tooltip');
                 
             cy.get('#preferences-btn')
-                .should('have.attr', 'data-tooltip')
-                .and('have.class', 'tooltip');
+                .should('have.class', 'tooltip')
+                .and('have.attr', 'data-tooltip');
                 
             cy.get('#help-btn')
-                .should('have.attr', 'data-tooltip')
-                .and('have.class', 'tooltip');
+                .should('have.class', 'tooltip')
+                .and('have.attr', 'data-tooltip');
         });
 
         it('should show tooltips on hover', () => {
             // Hover over take snapshot button
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             
             // Wait a moment for tooltip to appear
             cy.wait(200);
@@ -52,11 +56,11 @@ describe('Contextual Help System Tests', () => {
 
         it('should hide tooltips when mouse leaves', () => {
             // Hover over element
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             cy.wait(200);
             
             // Move mouse away
-            cy.get('#take-snapshot').trigger('mouseout');
+            cy.get('#take-snapshot').trigger('mouseleave');
             cy.wait(200);
             
             // Tooltip should be removed
@@ -79,7 +83,7 @@ describe('Contextual Help System Tests', () => {
         it('should add help-interactive class when enabled', () => {
             // Enable help mode
             cy.window().then((win) => {
-                win.localStorage.setItem('spotkin_help_enabled', 'true');
+                win.localStorage.setItem('spotkin_help_enabled', 'false');
                 win.toggleHelpMode();
             });
             
@@ -149,14 +153,14 @@ describe('Contextual Help System Tests', () => {
         });
 
         it('should show contextually relevant help messages', () => {
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             cy.wait(200);
             cy.get('body').should('contain', 'AI');
             
-            cy.get('#take-snapshot').trigger('mouseout');
+            cy.get('#take-snapshot').trigger('mouseleave');
             cy.wait(200);
             
-            cy.get('#preferences-btn').trigger('mouseover');
+            cy.get('#preferences-btn').trigger('mouseenter');
             cy.wait(200);
             cy.get('body').should('contain', 'settings');
         });
@@ -168,8 +172,8 @@ describe('Contextual Help System Tests', () => {
             
             // Tooltips should still work
             cy.get('#take-snapshot')
-                .should('have.attr', 'data-tooltip')
-                .trigger('mouseover');
+                .should('have.attr', 'data-tooltip');
+            cy.get('#take-snapshot').trigger('mouseenter');
                 
             cy.wait(200);
             cy.get('body').should('contain', 'Analyze');
@@ -179,8 +183,8 @@ describe('Contextual Help System Tests', () => {
             cy.viewport(768, 1024);
             
             cy.get('#preferences-btn')
-                .should('have.attr', 'data-tooltip')
-                .trigger('mouseover');
+                .should('have.attr', 'data-tooltip');
+            cy.get('#preferences-btn').trigger('mouseenter');
                 
             cy.wait(200);
             cy.get('body').should('contain', 'settings');
@@ -190,8 +194,8 @@ describe('Contextual Help System Tests', () => {
             cy.viewport(1920, 1080);
             
             cy.get('#help-btn')
-                .should('have.attr', 'data-tooltip')
-                .trigger('mouseover');
+                .should('have.attr', 'data-tooltip');
+            cy.get('#help-btn').trigger('mouseenter');
                 
             cy.wait(200);
             cy.get('body').should('contain', 'help');
@@ -220,7 +224,7 @@ describe('Contextual Help System Tests', () => {
             cy.get('head style, head link').should('exist');
             
             // Verify tooltip elements exist and are functional
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             cy.wait(200);
             cy.get('body').should('contain', 'Analyze');
         });
@@ -242,9 +246,9 @@ describe('Contextual Help System Tests', () => {
         it('should not cause memory leaks with repeated hover events', () => {
             // Hover multiple times rapidly
             for (let i = 0; i < 10; i++) {
-                cy.get('#take-snapshot').trigger('mouseover');
+                cy.get('#take-snapshot').trigger('mouseenter');
                 cy.wait(50);
-                cy.get('#take-snapshot').trigger('mouseout');
+                cy.get('#take-snapshot').trigger('mouseleave');
                 cy.wait(50);
             }
             
@@ -293,7 +297,7 @@ describe('Contextual Help System Tests', () => {
 
         it('should work alongside onboarding system', () => {
             // Both systems should coexist
-            cy.get('#welcome-message').should('exist').or('not.exist'); // May or may not be present
+            cy.get('#welcome-message').should('not.exist'); // Automatic onboarding is switched off
             cy.get('#take-snapshot').should('have.attr', 'data-tooltip');
         });
 
@@ -303,7 +307,7 @@ describe('Contextual Help System Tests', () => {
             cy.get('#tab-current').click();
             
             // Tooltips should still work
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             cy.wait(200);
             cy.get('body').should('contain', 'Analyze');
         });
@@ -315,7 +319,7 @@ describe('Contextual Help System Tests', () => {
             cy.get('head').invoke('append', '<style>*, *::before, *::after { animation: none !important; transition: none !important; }</style>');
             
             // Tooltips should still function
-            cy.get('#take-snapshot').trigger('mouseover');
+            cy.get('#take-snapshot').trigger('mouseenter');
             cy.wait(200);
             cy.get('body').should('contain', 'Analyze');
         });
@@ -323,8 +327,8 @@ describe('Contextual Help System Tests', () => {
         it('should handle missing event support', () => {
             // Test that basic functionality works even with limited event support
             cy.get('#take-snapshot')
-                .should('have.attr', 'data-tooltip')
-                .and('have.class', 'tooltip');
+                .should('have.class', 'tooltip')
+                .and('have.attr', 'data-tooltip');
         });
     });
 });
@@ -338,6 +342,8 @@ describe('Contextual Help System Analytics', () => {
         
         cy.visit('/');
         cy.wait(4000);
+        cy.get('#start-camera-btn').click();
+        cy.get('#camera-controls').should('be.visible');
     });
 
     it('should be ready for analytics integration', () => {
@@ -354,9 +360,9 @@ describe('Contextual Help System Analytics', () => {
 
     it('should maintain help usage statistics', () => {
         // Test help interactions
-        cy.get('#take-snapshot').trigger('mouseover');
+        cy.get('#take-snapshot').trigger('mouseenter');
         cy.wait(200);
-        cy.get('#take-snapshot').trigger('mouseout');
+        cy.get('#take-snapshot').trigger('mouseleave');
         
         cy.window().then((win) => {
             win.toggleHelpMode();

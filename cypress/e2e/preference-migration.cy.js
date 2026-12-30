@@ -1,13 +1,14 @@
 describe('Preference Migration System Tests', () => {
     beforeEach(() => {
-        // Clear all localStorage before each test
-        cy.window().then((win) => {
-            win.localStorage.clear();
-        });
-        
         cy.visit('/');
         cy.wait(1000);
         cy.viewport(1280, 720);
+        
+        // Clear localStorage after start-up: the app migrates on load and
+        // would otherwise leave each test already on the current version
+        cy.window().then((win) => {
+            win.localStorage.clear();
+        });
     });
 
     describe('✅ Migration System Initialization', () => {
@@ -111,13 +112,15 @@ describe('Preference Migration System Tests', () => {
                 const migration = new win.PreferenceMigrationSystem();
                 const path = migration.calculateMigrationPath('1.0.0');
                 
-                expect(path).to.have.length(3);
+                expect(path).to.have.length(4);
                 expect(path[0].from).to.equal('1.0.0');
                 expect(path[0].to).to.equal('2.0.0');
                 expect(path[1].from).to.equal('2.0.0');
                 expect(path[1].to).to.equal('3.0.0');
                 expect(path[2].from).to.equal('3.0.0');
                 expect(path[2].to).to.equal('3.5.0');
+                expect(path[3].from).to.equal('3.5.0');
+                expect(path[3].to).to.equal('4.0.0');
             });
         });
 

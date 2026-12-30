@@ -494,7 +494,7 @@ describe('FAQ System Tests', () => {
                 const cameraQuestion = faqSystem.getQuestionById('camera-not-working');
                 
                 expect(cameraQuestion).to.exist;
-                expect(cameraQuestion.answer).to.contain('permission');
+                expect(cameraQuestion.answer).to.contain('Check Permissions');
                 expect(cameraQuestion.answer).to.contain('refresh');
                 expect(cameraQuestion.answer).to.contain('browser');
                 expect(cameraQuestion.tags).to.include('camera');
