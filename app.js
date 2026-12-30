@@ -4491,7 +4491,7 @@ class SetupWizard {
             }
             
             if (progress) {
-                progress.className = i < this.currentStep ? 'w-16 h-1 bg-green-600' : 'w-16 h-1 bg-gray-300';
+                progress.className = i < this.currentStep ? 'w-2 sm:w-12 h-1 bg-green-600' : 'w-2 sm:w-12 h-1 bg-gray-300';
             }
         }
         
@@ -4540,7 +4540,7 @@ class SetupWizard {
     
     populateStepContent() {
         switch (this.currentStep) {
-            case 2:
+            case 3:
                 this.populateCameraPositioningTips();
                 break;
             case 4:
@@ -6568,7 +6568,11 @@ function toggleHelpMode() {
     const helpEnabled = localStorage.getItem('spotkin_help_enabled') !== 'false';
     const newState = !helpEnabled;
     
-    localStorage.setItem('spotkin_help_enabled', newState.toString());
+    try {
+        localStorage.setItem('spotkin_help_enabled', newState.toString());
+    } catch (error) {
+        console.warn('Could not save help mode preference:', error);
+    }
     
     if (window.contextualHelp && window.contextualHelp.toggleHelpMode) {
         window.contextualHelp.toggleHelpMode();

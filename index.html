@@ -1068,16 +1068,18 @@
             <!-- Wizard Progress -->
             <div class="px-6 pt-4">
                 <div class="flex items-center justify-between mb-6">
-                    <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-1 sm:space-x-4">
                         <div id="step-1-indicator" class="flex items-center justify-center w-8 h-8 rounded-full bg-indigo-600 text-white font-semibold">1</div>
-                        <div class="w-16 h-1 bg-gray-300" id="progress-1-2"></div>
+                        <div class="w-2 sm:w-12 h-1 bg-gray-300" id="progress-1-2"></div>
                         <div id="step-2-indicator" class="flex items-center justify-center w-8 h-8 rounded-full bg-gray-300 text-gray-500 font-semibold">2</div>
-                        <div class="w-16 h-1 bg-gray-300" id="progress-2-3"></div>
+                        <div class="w-2 sm:w-12 h-1 bg-gray-300" id="progress-2-3"></div>
                         <div id="step-3-indicator" class="flex items-center justify-center w-8 h-8 rounded-full bg-gray-300 text-gray-500 font-semibold">3</div>
-                        <div class="w-16 h-1 bg-gray-300" id="progress-3-4"></div>
+                        <div class="w-2 sm:w-12 h-1 bg-gray-300" id="progress-3-4"></div>
                         <div id="step-4-indicator" class="flex items-center justify-center w-8 h-8 rounded-full bg-gray-300 text-gray-500 font-semibold">4</div>
+                        <div class="w-2 sm:w-12 h-1 bg-gray-300" id="progress-4-5"></div>
+                        <div id="step-5-indicator" class="flex items-center justify-center w-8 h-8 rounded-full bg-gray-300 text-gray-500 font-semibold">5</div>
                     </div>
-                    <span id="progress-text" class="text-sm text-gray-500">Step 1 of 4</span>
+                    <span id="progress-text" class="text-sm text-gray-500 sm:whitespace-nowrap">Step 1 of 5</span>
                 </div>
             </div>
 
@@ -1210,7 +1212,7 @@
             </div>
 
             <!-- Step 3: Monitoring Zones -->
-            <div id="setup-step-3" class="setup-step p-6 hidden">
+            <div id="setup-step-4" class="setup-step p-6 hidden">
                 <div class="text-center mb-6">
                     <i class="fas fa-vector-square text-5xl text-indigo-600 mb-4"></i>
                     <h3 class="text-xl font-semibold mb-2">Set Monitoring Zones</h3>
@@ -1251,7 +1253,7 @@
             </div>
 
             <!-- Step 4: Alert Preferences -->
-            <div id="setup-step-4" class="setup-step p-6 hidden">
+            <div id="setup-step-5" class="setup-step p-6 hidden">
                 <div class="text-center mb-6">
                     <i class="fas fa-bell text-5xl text-indigo-600 mb-4"></i>
                     <h3 class="text-xl font-semibold mb-2">Alert Preferences</h3>
