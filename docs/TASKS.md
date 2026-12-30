@@ -1,13 +1,27 @@
 # SpotKin Implementation Tasks
 
-This document tracks specific coding tasks and implementation details. SpotKin has successfully completed **83%** of planned features and is now **production-ready** with comprehensive AI monitoring capabilities.
+This document tracks coding tasks and implementation details.
 
-## Current Implementation Status: PRODUCTION READY ✅
+## Verified status (30 December 2026)
 
-**Core Application**: All major features implemented and tested
-**User Experience**: Complete onboarding and preference management  
-**Technical Infrastructure**: PWA, offline sync, comprehensive error handling
-**Quality Assurance**: 50+ automated tests across 13 specialized test suites
+Checked against the code. Earlier "production ready", "83% complete" and test-count claims were not accurate, and many Cypress tests were failing. Checkmarks below record what was written, not what is switched on.
+
+**Live**
+- Camera, snapshots and 10-second monitoring; AI analysis through Relay (`glm-5.3-flash`); unchanged frames are not sent
+- Device pairing over PeerJS with QR code (STUN only, no TURN)
+- Preferences, monitoring zones, history, help modal, setup wizard (from its button only), FAQ and feedback scripts
+
+**Written but switched off in `index.html`**
+- Module loader, and with it the daily summary module, onboarding system, contextual help and advanced AI module (`app.js` uses simple fallbacks for some)
+- Service worker, so there is no offline use, caching or push; the page unregisters it on load
+- Setup wizard auto-start on first visit
+
+**Open**
+- Owner: revoke the old TURN token (still in git history)
+- Owner: set the new TURN key, then merge and deploy the Worker change (`fix/SPOTKIN-1-turn-token`); any push to `main` that touches `cloudflare-worker/**` deploys it
+- Then set `TURN_CREDENTIALS_URL` in `modules/device-bridge.js` and add the Worker to `connect-src`
+- Decide for each switched-off feature: turn it on, or remove it and its tests
+- Test with a real camera and watch the Relay request count
 
 ## ✅ COMPLETED IMPLEMENTATION TASKS
 
@@ -86,8 +100,7 @@ This document tracks specific coding tasks and implementation details. SpotKin h
 
 ### Cross-Device Monitoring System - IMMEDIATE PRIORITY
 
-**Technical Approach**: Puter.js Key-Value Database + QR Code Pairing
-**Feasibility**: 95% - Production Ready with existing Puter.js infrastructure
+**Status**: built differently from this plan, with PeerJS and QR code pairing (`modules/device-bridge*.js`). The unchecked items below are the original plan.
 
 **Implementation Components:**
 - [ ] **QR Code System**
