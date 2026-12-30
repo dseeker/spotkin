@@ -832,6 +832,7 @@ document.addEventListener('DOMContentLoaded', function() {
     refreshRateSelect.addEventListener('change', updateMonitoringInterval);
     
     // Voice alerts event listener
+    voiceAlertsToggle = document.getElementById('voice-alerts-toggle');
     if (voiceAlertsToggle) {
         voiceAlertsToggle.addEventListener('click', toggleVoiceAlerts);
         console.log('Voice alerts toggle button initialized');
@@ -2225,6 +2226,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // DOM Elements for preferences - will be retrieved in DOMContentLoaded
     let preferencesModal;
+    const preferencesSave = document.getElementById('preferences-save');
 
     // Preferences form elements - will be retrieved in DOMContentLoaded
     let analysisSensitivity, alertMovement, alertSafety, alertUnusual;
@@ -2394,6 +2396,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Collect preferences from the form
     function collectPreferencesFromForm() {
         return {
+            // Keep settings that have no form field (voice alerts, voice type)
+            ...userPreferences,
             analysisSensitivity: analysisSensitivity.value,
             alertMovement: alertMovement.checked,
             alertSafety: alertSafety.checked,
@@ -2687,7 +2691,8 @@ document.addEventListener('DOMContentLoaded', function() {
     function toggleVoiceAlerts() {
         userPreferences.voiceAlerts = !userPreferences.voiceAlerts;
         updateVoiceAlertsButton();
-        savePreferences();
+        // Persist only; savePreferences() reads the settings form and closes the modal
+        saveUserPreferences();
         
         // Play confirmation sound
         if (userPreferences.voiceAlerts) {
@@ -2711,105 +2716,40 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Preferences Event Listeners - wrapped in DOMContentLoaded to ensure elements exist
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('🔧 Settings DOMContentLoaded handler started');
-        
-        // Get DOM elements
-        const preferencesBtn = document.getElementById('preferences-btn');
-        preferencesModal = document.getElementById('preferences-modal');
-        const preferencesClose = document.getElementById('preferences-close');
-        const preferencesSave = document.getElementById('preferences-save');
-        const preferencesReset = document.getElementById('preferences-reset');
-        
-        console.log('🔧 DOM element lookup results:');
-        console.log('   - preferencesBtn:', preferencesBtn);
-        console.log('   - preferencesModal:', preferencesModal);
-        console.log('   - preferencesClose:', preferencesClose);
-        console.log('   - preferencesSave:', preferencesSave);
-        console.log('   - preferencesReset:', preferencesReset);
-        
-        // Get form elements
-        analysisSensitivity = document.getElementById('analysis-sensitivity');
-        alertMovement = document.getElementById('alert-movement');
-        alertSafety = document.getElementById('alert-safety');
-        alertUnusual = document.getElementById('alert-unusual');
-        soundOn = document.getElementById('sound-on');
-        soundOff = document.getElementById('sound-off');
-        voiceAlertsToggle = document.getElementById('voice-alerts-toggle');
-        defaultRefreshRate = document.getElementById('default-refresh-rate');
-        movementThreshold = document.getElementById('movement-threshold');
-        movementThresholdValue = document.getElementById('movement-threshold-value');
-        
-        if (preferencesBtn) {
-            console.log('🔧 Adding click event listener to preferences button');
-            console.log('🔧 Button classes:', preferencesBtn.className);
-            console.log('🔧 Button visible:', preferencesBtn.offsetParent !== null);
-            
-            preferencesBtn.addEventListener('click', function(event) {
-                alert('🔧 DEBUG: Settings button clicked! Check console for details.');
-                console.log('🔧 PREFERENCES BUTTON CLICKED!');
-                console.log('🔧 Event object:', event);
-                console.log('🔧 Calling showPreferencesModal...');
-                showPreferencesModal();
-            });
-            console.log('✅ Preferences button event listener attached');
-        } else {
-            console.error('❌ Preferences button not found in DOM');
-        }
-        
-        if (preferencesClose) {
-            preferencesClose.addEventListener('click', hidePreferencesModal);
-        }
-        
-        if (preferencesSave) {
-            preferencesSave.addEventListener('click', async () => {
-                try {
-                    await savePreferences();
-                } catch (error) {
-                    console.error('❌ Failed to save preferences:', error);
-                }
-            });
-        }
-        
-        if (preferencesReset) {
-            preferencesReset.addEventListener('click', resetPreferences);
-        }
-        
-        console.log('✅ Preferences system initialized');
-        
-        // Add a test function to window for manual testing
-        window.testSettingsButton = function() {
-            console.log('🧪 MANUAL SETTINGS BUTTON TEST');
-            const btn = document.getElementById('preferences-btn');
-            const modal = document.getElementById('preferences-modal');
-            console.log('Button found:', !!btn);
-            console.log('Modal found:', !!modal);
-            if (btn && modal) {
-                console.log('Triggering manual click...');
-                btn.click();
-            } else {
-                console.error('Missing elements for test');
+    // Preferences event listeners. This code already runs on DOMContentLoaded, so wire
+    // them directly. Open, close and save are wired by onclick attributes in index.html.
+    preferencesModal = document.getElementById('preferences-modal');
+    analysisSensitivity = document.getElementById('analysis-sensitivity');
+    alertMovement = document.getElementById('alert-movement');
+    alertSafety = document.getElementById('alert-safety');
+    alertUnusual = document.getElementById('alert-unusual');
+    soundOn = document.getElementById('sound-on');
+    soundOff = document.getElementById('sound-off');
+    defaultRefreshRate = document.getElementById('default-refresh-rate');
+    movementThreshold = document.getElementById('movement-threshold');
+    movementThresholdValue = document.getElementById('movement-threshold-value');
+
+    const preferencesReset = document.getElementById('preferences-reset');
+    if (preferencesReset) {
+        preferencesReset.addEventListener('click', resetPreferences);
+    }
+
+    // Close modal when clicking outside
+    if (preferencesModal) {
+        preferencesModal.addEventListener('click', (e) => {
+            if (e.target === preferencesModal) {
+                hidePreferencesModal();
             }
-        };
-        
-        // Close modal when clicking outside
-        if (preferencesModal) {
-            preferencesModal.addEventListener('click', (e) => {
-                if (e.target === preferencesModal) {
-                    hidePreferencesModal();
-                }
-            });
-        }
-        
-        // Update threshold value display
-        if (movementThreshold && movementThresholdValue) {
-            movementThreshold.addEventListener('input', (e) => {
-                movementThresholdValue.textContent = e.target.value;
-            });
-        }
-    });
-    
+        });
+    }
+
+    // Update threshold value display
+    if (movementThreshold && movementThresholdValue) {
+        movementThreshold.addEventListener('input', (e) => {
+            movementThresholdValue.textContent = e.target.value;
+        });
+    }
+
     // Setup Wizard button
     const rerunSetupBtn = document.getElementById('rerun-setup-wizard');
     if (rerunSetupBtn) {
