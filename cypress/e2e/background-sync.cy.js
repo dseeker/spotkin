@@ -1,6 +1,11 @@
 describe('Background Sync', () => {
     beforeEach(() => {
-        cy.visit('/');
+        // A returning user: otherwise the migration notice covers the dialog
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                win.localStorage.setItem('spotkin_app_version', '4.0.0');
+            }
+        });
         
         // Clear sync queues and preferences
         cy.window().then((win) => {
@@ -155,11 +160,12 @@ describe('Background Sync', () => {
             cy.get('#preferences-modal').should('be.visible');
             
             // Check background sync section exists
-            cy.contains('Background Sync').should('be.visible');
-            cy.get('#sync-status-display').should('be.visible');
-            cy.get('#manual-sync-btn').should('be.visible');
-            cy.get('#view-sync-details-btn').should('be.visible');
-            cy.get('#clear-sync-queue-btn').should('be.visible');
+            // The dialog scrolls, so bring each control into view first
+            cy.contains('Background Sync').scrollIntoView().should('be.visible');
+            cy.get('#sync-status-display').scrollIntoView().should('be.visible');
+            cy.get('#manual-sync-btn').scrollIntoView().should('be.visible');
+            cy.get('#view-sync-details-btn').scrollIntoView().should('be.visible');
+            cy.get('#clear-sync-queue-btn').scrollIntoView().should('be.visible');
         });
 
         it('should display sync status correctly', () => {
@@ -192,6 +198,14 @@ describe('Background Sync', () => {
         });
 
         it('should allow manual sync trigger', () => {
+            // Something to sync, so that syncing takes long enough to be seen
+            cy.window().then(async (win) => {
+                const manager = win.backgroundSyncManager;
+                manager.isOnline = false;
+                await manager.queueSnapshot('test', {});
+                manager.isOnline = true;
+            });
+
             cy.get('#preferences-btn').click();
             
             cy.get('#manual-sync-btn').click();
@@ -213,10 +227,10 @@ describe('Background Sync', () => {
             cy.get('#custom-modal').should('contain', 'Sync Queue Details');
             
             // Should show all queue types
-            cy.get('#custom-modal').should('contain', 'Snapshots');
-            cy.get('#custom-modal').should('contain', 'Timeline');
-            cy.get('#custom-modal').should('contain', 'Preferences');
-            cy.get('#custom-modal').should('contain', 'Alerts');
+            cy.get('#custom-modal').contains('Snapshots', { matchCase: false });
+            cy.get('#custom-modal').contains('Timeline', { matchCase: false });
+            cy.get('#custom-modal').contains('Preferences', { matchCase: false });
+            cy.get('#custom-modal').contains('Alerts', { matchCase: false });
         });
 
         it('should show clear queue confirmation modal', () => {

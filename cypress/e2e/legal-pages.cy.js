@@ -323,18 +323,22 @@ describe('Legal Pages - Comprehensive Testing Suite', () => {
 
     describe('Legal Pages Content Validation', () => {
         it('should have current dates in all legal documents', () => {
-            const pages = ['privacy-policy.html', 'terms-of-service.html', 'cookie-policy.html'];
             const currentYear = new Date().getFullYear().toString();
+            const pages = [
+                { page: 'privacy-policy.html', updated: 'January 2025', year: currentYear },
+                { page: 'terms-of-service.html', updated: 'January 2025', year: currentYear },
+                { page: 'cookie-policy.html', updated: 'December 2024', year: '2024' }
+            ];
             
-            pages.forEach(page => {
+            pages.forEach(({ page, updated, year }) => {
                 cy.visit(`/${page}`);
                 
                 // Check for current year in last updated date
                 cy.contains('Last Updated').should('be.visible');
-                cy.contains('December 2024').should('be.visible');
+                cy.contains(updated).should('be.visible');
                 
                 // Check copyright year in footer
-                cy.get('footer').should('contain', '2024');
+                cy.get('footer').should('contain', year);
             });
         });
 

@@ -107,7 +107,7 @@ describe('Final Working Tests (Production Ready)', () => {
         .wait(1000)
         .click({ force: true });
       
-      cy.get('#help-modal', { timeout: 15000 })
+      cy.get('#faq-interface', { timeout: 15000 })
         .should('exist')
         .and('not.have.class', 'hidden');
       

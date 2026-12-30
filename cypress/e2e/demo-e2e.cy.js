@@ -1,7 +1,13 @@
 describe('SpotKin Demo E2E - Advanced Features', () => {
   beforeEach(() => {
-    cy.visit('/');
+    // A returning user: otherwise the migration notice covers the controls
+    cy.visit('/', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('spotkin_app_version', '4.0.0');
+      }
+    });
     cy.get('#camera-container').should('be.visible');
+    cy.startCamera();
   });
 
   it('should demonstrate complete workflow with visual documentation', () => {

@@ -31,7 +31,10 @@ describe('Security Integration Tests', () => {
       const encrypted = await win.spotkinSecurity.encryptData(testData);
       expect(encrypted).to.have.property('encrypted', true);
       expect(encrypted).to.have.property('data');
-      expect(encrypted).to.have.property('iv');
+      // The 12-byte IV is stored as the start of data, and must differ each time
+      const again = await win.spotkinSecurity.encryptData(testData);
+      expect(encrypted.data.length).to.be.greaterThan(12);
+      expect(encrypted.data.slice(0, 12)).to.not.deep.equal(again.data.slice(0, 12));
       
       // Test decryption
       const decrypted = await win.spotkinSecurity.decryptData(encrypted);
@@ -165,15 +168,15 @@ describe('Security Integration Tests', () => {
 
   it('should maintain app functionality with security enabled', () => {
     // Check that core app elements are still present and functional
-    cy.get('#camera-section').should('exist');
+    cy.get('#camera-container').should('exist');
     cy.get('#results-container').should('exist');
     cy.get('#tab-current').should('exist');
     cy.get('#tab-history').should('exist');
     
     // Check that help button is accessible
     cy.get('#help-btn').should('be.visible').click();
-    cy.get('#help-modal').should('not.have.class', 'hidden');
-    cy.get('#help-close').click();
-    cy.get('#help-modal').should('have.class', 'hidden');
+    cy.get('#faq-interface').should('not.have.class', 'hidden');
+    cy.get('#faq-close').click();
+    cy.get('#faq-interface').should('have.class', 'hidden');
   });
 });

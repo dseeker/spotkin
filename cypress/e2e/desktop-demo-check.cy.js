@@ -3,7 +3,7 @@ describe('Desktop Demo Section Layout Check', () => {
         // Clear all caches to force fresh load
         cy.clearLocalStorage();
         cy.clearCookies();
-        cy.visit('http://localhost:3000', {
+        cy.visit('/', {
             onBeforeLoad: (win) => {
                 // Clear any cached stylesheets
                 win.localStorage.clear();

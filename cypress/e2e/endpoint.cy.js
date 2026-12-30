@@ -4,6 +4,7 @@ describe('AI Endpoint Interaction', () => {
     cy.visit('/');
     // Wait for the appReady flag we added to app.js
     cy.window().should('have.prop', 'appReady', true);
+    cy.startCamera();
   });
 
   it('should display analysis results on a successful API call', () => {
@@ -33,7 +34,7 @@ describe('AI Endpoint Interaction', () => {
     cy.get('#analysis-results').should('not.be.hidden');
     cy.get('#scene-text').should('contain.text', 'A baby is sleeping peacefully');
     cy.get('#detection-list').should('contain.text', 'Baby');
-    cy.get('#safety-level').should('contain.text', 'Safe');
+    cy.get('#safety-assessment-display').invoke('text').should('match', /Safety Level: safe/i);
   });
 
   it('should show an error state when the API call fails (network error)', () => {

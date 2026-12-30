@@ -10,6 +10,7 @@ describe('PWA Splash Screen Test', () => {
         
         // Verify main content is visible
         cy.get('#camera-container').should('be.visible');
+        cy.startCamera();
         cy.get('#take-snapshot').should('be.visible');
         
         console.log('Test mode - splash screen skipped, main app content is immediately visible');

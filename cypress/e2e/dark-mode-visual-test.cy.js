@@ -47,7 +47,7 @@ describe('Dark Mode Visual Test', () => {
         
         // Close help modal
         cy.get('body').then(($body) => {
-            if ($body.find('#help-modal-close').length > 0) {
+            if ($body.find('#help-modal-close:visible').length > 0) {
                 cy.get('#help-modal-close').click();
             } else if ($body.find('#faq-close').length > 0) {
                 cy.get('#faq-close').click();
@@ -55,6 +55,7 @@ describe('Dark Mode Visual Test', () => {
         });
         
         // Test AI analysis result display
+        cy.startCamera();
         cy.get('#take-snapshot').click();
         cy.wait(3000);
         

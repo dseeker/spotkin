@@ -8,6 +8,13 @@ Cypress.on('uncaught:exception', (err, runnable) => {
 // Custom commands for SpotKin E2E testing
 // ***********************************************
 
+// Start the (fake) camera; the camera controls are hidden until then
+Cypress.Commands.add('startCamera', () => {
+  cy.get('#start-camera-btn').click();
+  cy.get('#camera-controls').should('not.have.class', 'hidden');
+  cy.get('#camera').should(($video) => expect($video[0].videoWidth).to.be.greaterThan(0));
+});
+
 // Custom command for keyboard navigation
 Cypress.Commands.add('tab', { prevSubject: 'optional' }, (subject) => {
   return cy.wrap(subject).trigger('keydown', { keyCode: 9 });

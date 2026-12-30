@@ -21,7 +21,7 @@ describe('PWA Functionality Tests', () => {
   describe('PWA Manifest', () => {
     it('should have valid manifest file', () => {
       cy.testManifest().then((manifest) => {
-        expect(manifest.name).to.equal('SpotKin - AI Pet & Baby Monitor');
+        expect(manifest.name).to.equal('SpotKin - Instant Pet & Baby Monitor (No Download)');
         expect(manifest.short_name).to.equal('SpotKin');
         expect(manifest.display).to.equal('standalone');
         expect(manifest.start_url).to.equal('./');
@@ -32,7 +32,7 @@ describe('PWA Functionality Tests', () => {
     });
 
     it('should have proper PWA meta tags', () => {
-      cy.get('head meta[name="application-name"]').should('have.attr', 'content', 'SpotKin');
+      cy.get('head meta[name="application-name"]').should('have.attr', 'content', 'SpotKin - Instant Monitor');
       cy.get('head meta[name="apple-mobile-web-app-capable"]').should('have.attr', 'content', 'yes');
       cy.get('head meta[name="theme-color"]').should('have.attr', 'content', '#4f46e5');
       cy.get('head link[rel="manifest"]').should('have.attr', 'href', './manifest.json');

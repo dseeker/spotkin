@@ -121,9 +121,11 @@ describe('PWA Performance & Visual Tests', () => {
       cy.get('h1').should('have.length', 1);
       cy.get('h2').should('exist');
       
-      // Check for alt text on images
-      cy.get('img').each(($img) => {
-        expect($img.attr('alt')).to.exist;
+      // Check for alt text on images (the page may have none)
+      cy.document().then((doc) => {
+        doc.querySelectorAll('img').forEach((img) => {
+          expect(img.getAttribute('alt')).to.exist;
+        });
       });
       
       // Check for proper button labels

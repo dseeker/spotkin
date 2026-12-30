@@ -333,7 +333,7 @@ describe('Security Features', () => {
             cy.wait(500);
             
             // Make a change
-            cy.get('#sensitivity-level').select('Medium');
+            cy.get('#analysis-sensitivity').select('medium');
             
             // Save preferences
             cy.get('#preferences-save').click();

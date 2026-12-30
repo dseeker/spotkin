@@ -5,6 +5,13 @@ describe('Advanced PWA Features', () => {
     });
 
     describe('Splash Screen', () => {
+        // The app skips the splash screen when it sees Cypress
+        beforeEach(() => {
+            cy.on('window:before:load', (win) => {
+                delete win.Cypress;
+            });
+        });
+
         it('should show splash screen during app initialization', () => {
             // Visit with cache disabled to see splash screen
             cy.clearAllLocalStorage();
@@ -15,7 +22,7 @@ describe('Advanced PWA Features', () => {
             cy.get('#pwa-splash').should('be.visible');
             cy.get('.splash-logo').should('be.visible');
             cy.get('.splash-title').should('contain', 'SpotKin');
-            cy.get('.splash-subtitle').should('contain', 'AI-powered monitoring');
+            cy.get('.splash-subtitle').should('contain', 'Instant monitoring - no downloads needed');
             cy.get('.splash-spinner').should('be.visible');
             
             // Splash screen should disappear after loading
@@ -45,6 +52,7 @@ describe('Advanced PWA Features', () => {
             cy.get('body').should('contain', 'Quick Snapshot Mode Activated');
             
             // Should trigger snapshot functionality
+            cy.startCamera();
             cy.get('#take-snapshot').should('be.visible');
         });
 
@@ -69,9 +77,9 @@ describe('Advanced PWA Features', () => {
             cy.visit('/?action=settings');
             cy.wait(3000);
             
-            // Should show feedback and switch to settings tab
+            // Should show feedback and open the settings dialog
             cy.get('body').should('contain', 'Opening Settings');
-            cy.get('#tab-settings').should('have.class', 'bg-indigo-600');
+            cy.get('#preferences-modal').should('not.have.class', 'hidden');
         });
 
         it('should handle keyboard shortcuts', () => {
@@ -89,15 +97,12 @@ describe('Advanced PWA Features', () => {
         });
 
         it('should not trigger shortcuts when typing in input fields', () => {
-            // Open settings to find an input field
-            cy.get('#tab-settings').click();
-            cy.wait(500);
-            
-            // Focus on an input field
-            cy.get('input').first().focus();
+            // Open help, which has a search field
+            cy.get('#help-btn').click();
+            cy.get('#faq-search').focus();
             
             // Type Ctrl+S - should not trigger shortcut
-            cy.get('input').first().type('{ctrl}s');
+            cy.get('#faq-search').type('{ctrl}s');
             
             // Should not see shortcut feedback
             cy.get('body').should('not.contain', 'Quick Snapshot Mode Activated');
@@ -129,7 +134,7 @@ describe('Advanced PWA Features', () => {
             
             // Should show notification with close button
             cy.get('.fixed').contains('Content Shared').should('be.visible');
-            cy.get('.fixed .fa-times').should('be.visible').click();
+            cy.contains('Content Shared').closest('.fixed').find('.fa-times').should('be.visible').click();
             
             // Notification should be removed
             cy.get('.fixed').contains('Content Shared').should('not.exist');
@@ -155,6 +160,7 @@ describe('Advanced PWA Features', () => {
                 cy.stub(win.navigator, 'onLine').value(false);
                 
                 // Trigger an action that would queue for sync
+                cy.startCamera();
                 cy.get('#take-snapshot').click();
                 
                 // Should handle offline gracefully
@@ -196,7 +202,7 @@ describe('Advanced PWA Features', () => {
         });
 
         it('should have proper PWA meta tags', () => {
-            cy.get('meta[name="application-name"]').should('have.attr', 'content', 'SpotKin');
+            cy.get('meta[name="application-name"]').should('have.attr', 'content', 'SpotKin - Instant Monitor');
             cy.get('meta[name="apple-mobile-web-app-capable"]').should('have.attr', 'content', 'yes');
             cy.get('meta[name="theme-color"]').should('have.attr', 'content', '#4f46e5');
             cy.get('link[rel="manifest"]').should('have.attr', 'href', './manifest.json');
@@ -326,6 +332,7 @@ describe('Advanced PWA Features', () => {
                 cy.stub(win.navigator, 'onLine').value(false);
                 
                 // Should show appropriate offline messages
+                cy.startCamera();
                 cy.get('#take-snapshot').click();
                 // Error handling should prevent crashes
             });
