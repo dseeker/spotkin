@@ -20,6 +20,7 @@ Checked against the code. Earlier "production ready", "83% complete" and test-co
 - Owner: revoke the old TURN token (still in git history)
 - Owner: set the new TURN key, then merge and deploy the Worker change (`fix/SPOTKIN-1-turn-token`); any push to `main` that touches `cloudflare-worker/**` deploys it
 - Then set `TURN_CREDENTIALS_URL` in `modules/device-bridge.js` and add the Worker to `connect-src`
+- Full Cypress run on this branch (retries off, 30 December 2026): 425 of 574 pass, 133 fail, 16 skipped by a failed setup hook. Most failures are tests for switched-off features
 - Decide for each switched-off feature: turn it on, or remove it and its tests
 - Test with a real camera and watch the Relay request count
 
