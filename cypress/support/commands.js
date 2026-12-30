@@ -169,6 +169,7 @@ Cypress.Commands.add('testKeyboardNavigation', () => {
 
 // Import PWA-specific commands
 import './pwa-commands.js';
+import './fake-camera.js';
 
 // Import test helper commands
 import './test-helpers.js';

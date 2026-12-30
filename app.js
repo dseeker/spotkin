@@ -5446,6 +5446,7 @@ let backgroundSyncManager;
 
 document.addEventListener('DOMContentLoaded', () => {
     backgroundSyncManager = new BackgroundSyncManager();
+    window.backgroundSyncManager = backgroundSyncManager;
     console.log('🔄 Background Sync Manager initialized');
     
     // Initialize background sync UI
