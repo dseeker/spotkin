@@ -3464,52 +3464,8 @@ function initializeSplashScreen() {
     
     console.log('🎨 Initializing splash screen');
     
-    // Track app loading progress
-    let loadingTasks = 0;
-    let completedTasks = 0;
-    
-    const updateProgress = () => {
-        const progress = completedTasks / loadingTasks;
-        console.log(`📊 Loading progress: ${Math.round(progress * 100)}%`);
-        
-        if (progress >= 1) {
-            hideSplashScreen();
-        }
-    };
-    
-    // Define loading tasks
-    const loadingTaskPromises = [
-        // Wait for critical resources
-        new Promise(resolve => {
-            if (document.readyState === 'complete') {
-                resolve();
-            } else {
-                window.addEventListener('load', resolve);
-            }
-        }),
-        
-        // Remove artificial delay - show app as soon as possible
-        Promise.resolve()
-    ];
-    
-    loadingTasks = loadingTaskPromises.length;
-    
-    // Execute loading tasks
-    loadingTaskPromises.forEach(promise => {
-        promise.then(() => {
-            completedTasks++;
-            updateProgress();
-        }).catch(() => {
-            completedTasks++;
-            updateProgress();
-        });
-    });
-    
-    // Fallback timeout - reduced for faster app loading
-    setTimeout(() => {
-        console.log('⏰ Splash screen timeout, force hiding');
-        hideSplashScreen();
-    }, 2000);
+    // Shown for two seconds, long enough to read
+    setTimeout(hideSplashScreen, 2000);
 }
 
 function hideSplashScreen() {

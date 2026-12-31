@@ -394,17 +394,12 @@ describe('FAQ System Tests', () => {
 
         it('should handle localStorage errors gracefully', () => {
             cy.window().then((win) => {
-                return faqOf(win);
-            }).then((faqSystem) => {
+                const faqSystem = faqOf(win);
                 // Mock localStorage to throw errors
-                const originalSetItem = win.localStorage.setItem;
                 cy.stub(win.localStorage, 'setItem').throws(new Error('Storage quota exceeded'));
                 
                 // Should not crash when saving interactions
                 faqSystem.saveUserInteractions();
-                
-                // Restore localStorage
-                win.localStorage.setItem = originalSetItem;
             });
         });
     });

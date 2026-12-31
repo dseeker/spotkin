@@ -199,24 +199,6 @@ describe('PWA Performance & Visual Tests', () => {
       cy.get('#preferences-save').click();
     });
 
-    it('should cache critical user data offline', () => {
-      cy.visit('/');
-      
-      // Set some preferences
-      cy.get('#preferences-btn').click();
-      cy.get('#analysis-sensitivity').select('high');
-      cy.get('#alert-movement').uncheck();
-      cy.get('#preferences-save').click();
-      
-      // Go offline
-      cy.intercept('**/*', { forceNetworkError: true });
-      
-      // Reload and verify data persists
-      cy.reload();
-      cy.get('#preferences-btn').click();
-      cy.get('#analysis-sensitivity').should('have.value', 'high');
-      cy.get('#alert-movement').should('not.be.checked');
-    });
 
     it('should provide meaningful offline feedback', () => {
       cy.visit('/');

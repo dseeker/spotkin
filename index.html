@@ -1378,7 +1378,24 @@
             });
         }
 
-
+        // Show PWA install prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            console.log('💡 PWA install prompt available');
+            e.preventDefault(); // Prevent the mini-infobar from appearing
+            deferredPrompt = e;
+            
+            // Show custom install button (you can customize this)
+            showPWAInstallButton();
+        });
+        
+        // Handle successful PWA installation
+        window.addEventListener('appinstalled', (evt) => {
+            console.log('🎉 PWA was successfully installed!');
+            hidePWAInstallButton();
+            
+            // PWA installation completed
+        });
         
         // Show PWA install button
         function showPWAInstallButton() {
@@ -1391,7 +1408,48 @@
                         <i class="fas fa-mobile-alt mr-3 text-xl"></i>
                         <div>
                             <p class="font-semibold">Install SpotKin</p>
-       
+                            <p class="text-sm opacity-90">Add to your home screen for quick access</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 ml-4">
+                        <button onclick="installPWA()" class="bg-white text-indigo-600 px-4 py-2 rounded font-medium">
+                            Install
+                        </button>
+                        <button onclick="hidePWAInstallButton()" class="text-indigo-200 hover:text-white p-2">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(installButton);
+        }
+        
+        // Install PWA function
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('✅ User accepted PWA install prompt');
+                    } else {
+                        console.log('❌ User dismissed PWA install prompt');
+                    }
+                    deferredPrompt = null;
+                });
+                
+                hidePWAInstallButton();
+            }
+        }
+        
+        // Hide PWA install button
+        function hidePWAInstallButton() {
+            const installBanner = document.getElementById('pwa-install-banner');
+            if (installBanner) {
+                installBanner.remove();
+            }
+        }
+        
         // Handle URL parameters for PWA shortcuts
         const urlParams = new URLSearchParams(window.location.search);
         const action = urlParams.get('action');

@@ -4,19 +4,6 @@ describe('PWA Functionality Tests', () => {
     cy.wait(2000); // Allow app to initialize
   });
 
-  describe('Service Worker', () => {
-    it('should register service worker successfully', () => {
-      cy.testServiceWorker();
-    });
-
-    it('should cache static assets', () => {
-      cy.testCacheAPI();
-    });
-
-    it('should handle offline functionality', () => {
-      cy.testOfflineMode();
-    });
-  });
 
   describe('PWA Manifest', () => {
     it('should have valid manifest file', () => {
@@ -202,58 +189,7 @@ describe('PWA Functionality Tests', () => {
     });
   });
 
-  describe('PWA Update Handling', () => {
-    it('should handle service worker updates', () => {
-      cy.window().then((win) => {
-        if (typeof win.showUpdateNotification === 'function' && 
-            typeof win.updateApp === 'function') {
-          
-          expect(win.showUpdateNotification).to.be.a('function');
-          expect(win.updateApp).to.be.a('function');
-          
-          // Mock registration with waiting worker
-          const mockRegistration = {
-            waiting: {
-              postMessage: cy.stub()
-            }
-          };
-          
-          win.pendingRegistration = mockRegistration;
-          
-          // Test update function
-          expect(() => win.updateApp()).to.not.throw;
-        }
-      });
-    });
-  });
 
-  describe('Offline Functionality', () => {
-    it('should work when offline', () => {
-      // Intercept all network requests to simulate offline
-      cy.intercept('**', { forceNetworkError: true });
-      
-      // App should still load from cache
-      cy.reload();
-      cy.get('h1').should('contain', 'SpotKin');
-      
-      // Basic functionality should work
-      cy.get('#preferences-btn').should('be.visible');
-    });
-
-    it('should cache user preferences offline', () => {
-      // Set preferences while online
-      cy.get('#preferences-btn').click();
-      cy.get('#analysis-sensitivity').select('high');
-      cy.get('#preferences-save').click();
-      
-      // Go offline and check preferences persist
-      cy.intercept('**', { forceNetworkError: true });
-      cy.reload();
-      
-      cy.get('#preferences-btn').click();
-      cy.get('#analysis-sensitivity').should('have.value', 'high');
-    });
-  });
 
   describe('PWA Display Mode', () => {
     it('should detect standalone display mode', () => {

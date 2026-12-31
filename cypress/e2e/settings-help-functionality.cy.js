@@ -129,47 +129,7 @@ describe('Settings and Help Button Functionality', () => {
                 .should('have.class', 'hover:bg-blue-500');
         });
 
-        it('should show help modal when clicked', () => {
-            // Verify help modal is initially hidden
-            cy.get('#help-modal').should('not.be.visible');
-            
-            // Click help button
-            cy.get('#help-btn').click();
-            
-            // Wait for modal to appear
-            cy.wait(500);
-            
-            // Verify modal becomes visible
-            cy.get('#help-modal').should('be.visible');
-            
-            // Verify modal content
-            cy.get('#help-modal')
-                .should('contain', 'SpotKin Help')
-                .should('contain', 'Getting Started');
-        });
 
-        it('should have functional help tabs', () => {
-            // Open help modal
-            cy.get('#help-btn').click();
-            cy.wait(500);
-            
-            // Test different help tabs
-            const tabs = ['getting-started', 'advanced-features', 'troubleshooting', 'faq'];
-            
-            tabs.forEach(tab => {
-                // Click tab
-                cy.get(`[data-tab="${tab}"]`)
-                    .should('be.visible')
-                    .click();
-                
-                // Verify corresponding content is visible
-                cy.get(`#help-content-${tab}`)
-                    .should('be.visible');
-                
-                // Wait a moment between tab clicks
-                cy.wait(300);
-            });
-        });
 
         it('should log help system activity', () => {
             // Click help button
@@ -185,20 +145,6 @@ describe('Settings and Help Button Functionality', () => {
             });
         });
 
-        it('should be able to close help modal', () => {
-            // Open help modal
-            cy.get('#help-btn').click();
-            cy.wait(500);
-            
-            // Verify modal is open
-            cy.get('#help-modal').should('be.visible');
-            
-            // Close modal using close button
-            cy.get('#help-modal-close').click();
-            
-            // Verify modal is closed
-            cy.get('#help-modal').should('not.be.visible');
-        });
     });
 
     describe('Button Interaction Integration', () => {
@@ -215,11 +161,11 @@ describe('Settings and Help Button Functionality', () => {
             // Open help modal
             cy.get('#help-btn').click();
             cy.wait(500);
-            cy.get('#help-modal').should('be.visible');
+            cy.get('#faq-interface').should('be.visible');
             
-            // Close help modal
-            cy.get('#help-modal-close').click();
-            cy.get('#help-modal').should('not.be.visible');
+            // Close help
+            cy.get('#faq-close').click();
+            cy.get('#faq-interface').should('not.be.visible');
         });
 
         it('should handle rapid clicking without errors', () => {
@@ -240,8 +186,8 @@ describe('Settings and Help Button Functionality', () => {
                 .click();
             
             cy.wait(500);
-            cy.get('#help-modal').should('be.visible');
-            cy.get('#help-modal-close').click();
+            cy.get('#faq-interface').should('be.visible');
+            cy.get('#faq-close').click();
         });
     });
 
@@ -255,7 +201,7 @@ describe('Settings and Help Button Functionality', () => {
             // Click help button  
             cy.get('#help-btn').click();
             cy.wait(500);
-            cy.get('#help-modal-close').click();
+            cy.get('#faq-close').click();
             
             // Verify comprehensive logging
             cy.window().then((win) => {

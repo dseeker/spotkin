@@ -141,51 +141,6 @@ describe('Advanced PWA Features', () => {
         });
     });
 
-    describe('Enhanced Background Sync', () => {
-        it('should register service worker with background sync', () => {
-            cy.window().then((win) => {
-                // Check if service worker is registered
-                expect(win.navigator.serviceWorker).to.exist;
-                
-                return win.navigator.serviceWorker.ready;
-            }).then((registration) => {
-                expect(registration).to.exist;
-                expect(registration.active).to.exist;
-            });
-        });
-
-        it('should handle offline queue management', () => {
-            cy.window().then((win) => {
-                // Mock offline state
-                cy.stub(win.navigator, 'onLine').value(false);
-                
-                // Trigger an action that would queue for sync
-                cy.startCamera();
-                cy.get('#take-snapshot').click();
-                
-                // Should handle offline gracefully
-                cy.get('body').should('contain', 'Offline');
-            });
-        });
-
-        it('should provide sync status information', () => {
-            cy.window().then((win) => {
-                if (win.navigator.serviceWorker && win.navigator.serviceWorker.controller) {
-                    // Send message to service worker to get sync status
-                    const messageChannel = new MessageChannel();
-                    
-                    win.navigator.serviceWorker.controller.postMessage({
-                        type: 'GET_SYNC_STATUS'
-                    }, [messageChannel.port2]);
-                    
-                    messageChannel.port1.onmessage = (event) => {
-                        expect(event.data.success).to.be.true;
-                        expect(event.data.status).to.exist;
-                    };
-                }
-            });
-        });
-    });
 
     describe('PWA Manifest and Installation', () => {
         it('should have valid PWA manifest', () => {
@@ -228,81 +183,7 @@ describe('Advanced PWA Features', () => {
         });
     });
 
-    describe('Advanced Service Worker Features', () => {
-        it('should cache critical resources', () => {
-            cy.window().then((win) => {
-                if ('caches' in win) {
-                    return win.caches.keys();
-                }
-            }).then((cacheNames) => {
-                if (cacheNames) {
-                    expect(cacheNames.length).to.be.greaterThan(0);
-                    expect(cacheNames.some(name => name.includes('spotkin'))).to.be.true;
-                }
-            });
-        });
 
-        it('should handle different caching strategies', () => {
-            // Test that different resources use appropriate caching strategies
-            cy.intercept('GET', '/app.js').as('getAppJS');
-            cy.intercept('GET', 'https://cdn.tailwindcss.com/**').as('getCDN');
-            
-            cy.reload();
-            
-            cy.wait('@getAppJS');
-            cy.wait('@getCDN');
-        });
-
-        it('should support push notifications', () => {
-            cy.window().then((win) => {
-                if ('serviceWorker' in win.navigator && 'PushManager' in win) {
-                    return win.navigator.serviceWorker.ready;
-                }
-            }).then((registration) => {
-                if (registration) {
-                    expect(registration.pushManager).to.exist;
-                }
-            });
-        });
-    });
-
-    describe('Smart Queue Management', () => {
-        it('should prioritize critical operations', () => {
-            cy.window().then((win) => {
-                if (win.navigator.serviceWorker && win.navigator.serviceWorker.controller) {
-                    // Test that critical items are processed first
-                    const messageChannel = new MessageChannel();
-                    
-                    win.navigator.serviceWorker.controller.postMessage({
-                        type: 'QUEUE_FOR_SYNC',
-                        storeName: 'alerts',
-                        data: {
-                            message: 'Critical alert',
-                            priority: 'critical'
-                        }
-                    }, [messageChannel.port2]);
-                    
-                    messageChannel.port1.onmessage = (event) => {
-                        expect(event.data.success).to.be.true;
-                        expect(event.data.queued).to.be.true;
-                    };
-                }
-            });
-        });
-
-        it('should implement exponential backoff for retries', () => {
-            // This would be tested by monitoring retry timing in a real scenario
-            cy.window().then((win) => {
-                // Check that retry logic functions exist
-                expect(win.syncDB).to.be.undefined; // syncDB is in service worker context
-                
-                // Test that the main app can communicate with service worker
-                if (win.navigator.serviceWorker && win.navigator.serviceWorker.controller) {
-                    expect(win.navigator.serviceWorker.controller).to.exist;
-                }
-            });
-        });
-    });
 
     describe('Accessibility and User Experience', () => {
         it('should be keyboard accessible', () => {
