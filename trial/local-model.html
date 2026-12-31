@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SpotKin trial: model on this device</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+  button, select, input { font: inherit; padding: .5rem; margin: .25rem 0; }
+  video, img { max-width: 100%; border-radius: .5rem; }
+  pre { white-space: pre-wrap; background: #f3f4f6; padding: .75rem; border-radius: .5rem; }
+  .warning { background: #fef3c7; padding: .75rem; border-radius: .5rem; }
+</style>
+</head>
+<body>
+<h1>Model on this device (trial)</h1>
+<p class="warning"><strong>Experiment only. Do not use it to watch a baby or a pet.</strong>
+It may miss dangers. Pictures you analyse here stay on this device; the model itself is
+downloaded from Hugging Face and the code from jsDelivr.</p>
+
+<p>
+  <label>Model
+    <select id="model">
+      <option value="HuggingFaceTB/SmolVLM-256M-Instruct">SmolVLM 256M (about 260 MB)</option>
+      <option value="HuggingFaceTB/SmolVLM-500M-Instruct">SmolVLM 500M (about 400 MB)</option>
+    </select>
+  </label>
+  <button id="load">Download and load</button>
+</p>
+<p id="status">Not loaded.</p>
+
+<p>
+  <label>Picture <input type="file" id="file" accept="image/*"></label>
+  <button id="camera">Use camera</button>
+  <button id="analyse" disabled>Analyse</button>
+</p>
+<video id="video" autoplay muted playsinline hidden></video>
+<img id="preview" alt="Chosen picture" hidden>
+<pre id="result"></pre>
+
+<script type="module">
+import { AutoProcessor, AutoModelForVision2Seq, RawImage } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
+
+// Small models cannot follow the app's long prompt, so ask short questions
+const QUESTIONS = [
+    ['Scene', 'Describe this image in one sentence.'],
+    ['Baby or child', 'Is there a human baby or child in this image? Answer yes or no.'],
+    ['Animals', 'Which animals are in this image? If none, answer none.'],
+    ['Danger', 'Is anything in this image dangerous for a baby or a pet? Explain briefly.']
+];
+
+const $ = (id) => document.getElementById(id);
+let processor, model, hasPicture = false;
+
+async function chooseDevice() {
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return adapter ? 'webgpu' : 'wasm';
+}
+
+$('load').onclick = async () => {
+    const id = $('model').value;
+    $('load').disabled = true;
+    $('analyse').disabled = true;
+    $('status').textContent = 'Loading…';
+    $('result').textContent = '';
+    model = undefined;
+    const started = performance.now();
+    try {
+        const device = await chooseDevice();
+        const progress = (p) => {
+            if (p.status === 'progress' && p.file.endsWith('.onnx')) {
+                $('status').textContent = `Downloading ${p.file}: ${Math.round(p.progress)}%`;
+            }
+        };
+        processor = await AutoProcessor.from_pretrained(id);
+        model = await AutoModelForVision2Seq.from_pretrained(id, {
+            device,
+            dtype: device === 'webgpu'
+                ? { embed_tokens: 'fp16', vision_encoder: 'q4', decoder_model_merged: 'q4' }
+                : 'q8',
+            progress_callback: progress
+        });
+        const seconds = Math.round((performance.now() - started) / 1000);
+        $('status').textContent = `Ready in ${seconds} s, running on ${device === 'webgpu' ? 'the graphics processor' : 'the CPU (slow)'}.`;
+        $('analyse').disabled = !hasPicture;
+    } catch (error) {
+        console.error(error);
+        $('status').textContent = `Could not load the model: ${error.message}`;
+    }
+    $('load').disabled = false;
+};
+
+function pictureReady(element) {
+    $('result').textContent = '';
+    $('video').hidden = element !== $('video');
+    $('preview').hidden = element !== $('preview');
+    hasPicture = true;
+    $('analyse').disabled = !model;
+}
+
+$('file').onchange = () => {
+    const file = $('file').files[0];
+    if (!file) return;
+    $('preview').onload = () => pictureReady($('preview'));
+    $('preview').src = URL.createObjectURL(file);
+};
+
+$('camera').onclick = async () => {
+    try {
+        $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        $('video').onloadeddata = () => pictureReady($('video'));
+        $('video').hidden = false;
+    } catch (error) {
+        $('status').textContent = `No camera: ${error.message}`;
+    }
+};
+
+async function ask(image, question) {
+    const messages = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: question }] }];
+    const text = processor.apply_chat_template(messages, { add_generation_prompt: true });
+    const inputs = await processor(text, [image], { do_image_splitting: false });
+    const output = await model.generate({ ...inputs, do_sample: false, max_new_tokens: 60 });
+    const answer = output.slice(null, [inputs.input_ids.dims.at(-1), null]);
+    return processor.batch_decode(answer, { skip_special_tokens: true })[0].trim();
+}
+
+$('analyse').onclick = async () => {
+    const source = $('video').hidden ? $('preview') : $('video');
+    const width = source.videoWidth || source.naturalWidth;
+    const height = source.videoHeight || source.naturalHeight;
+    const scale = Math.min(1, 768 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+
+    $('analyse').disabled = true;
+    $('result').textContent = 'Thinking…';
+    const started = performance.now();
+    try {
+        const image = RawImage.fromCanvas(canvas);
+        const lines = [];
+        for (const [label, question] of QUESTIONS) {
+            lines.push(`${label}: ${await ask(image, question)}`);
+            $('result').textContent = lines.join('\n');
+        }
+        lines.push(`\nTook ${((performance.now() - started) / 1000).toFixed(1)} s for this picture.`);
+        $('result').textContent = lines.join('\n');
+    } catch (error) {
+        console.error(error);
+        $('result').textContent = `Failed: ${error.message}`;
+    }
+    $('analyse').disabled = false;
+};
+</script>
+</body>
+</html>
