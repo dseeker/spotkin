@@ -312,6 +312,14 @@ function createEnhancedAIPrompt(temporalAnalysis) {
         sensitivityInstructions = 'Use BALANCED detection - flag clear hazards while avoiding false positives. Use standard confidence thresholds (>0.7).';
     }
 
+    // Areas the user drew on the camera picture, as percentages from the top left
+    const zones = (typeof window !== 'undefined' && window.getActiveZones) ? window.getActiveZones() : [];
+    const percent = (value) => Math.round(value * 100);
+    const zoneInstructions = zones.length === 0 ? '' : `
+**Priority Zones**: The user marked these areas as most important (percent of picture width and height, from the top left corner). Check them first, but still report hazards anywhere in the picture.
+${zones.map(zone => `• ${String(zone.name).slice(0, 40)}: ${percent(zone.x)}-${percent(zone.x + zone.width)}% across, ${percent(zone.y)}-${percent(zone.y + zone.height)}% down`).join('\n')}
+`;
+
     const basePrompt = `
 **System Role**: You are an expert AI vision analyst for SpotKin, a critical safety monitoring application. Your analysis directly impacts the safety of babies and pets. You must provide precise, structured analysis with zero tolerance for false negatives in safety assessment.
 
@@ -320,7 +328,7 @@ Movement Analysis: ${temporalAnalysis.movementLevel} movement detected.
 ${temporalAnalysis.hasMovement ? '⚠️ MOVEMENT DETECTED - Pay extra attention to dynamic hazards, rapid state changes, and subjects in motion.' : '✅ STABLE SCENE - Focus on static hazards, positioning safety, and environmental risks.'}
 
 **Detection Sensitivity**: ${sensitivityInstructions}
-
+${zoneInstructions}
 **Critical Analysis Request**:
 Analyze the provided image and return a valid JSON object with exactly these fields: 'scene_description', 'subjects', and 'safety_assessment'.
 
@@ -1018,43 +1026,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Performance optimization: Load Advanced AI module dynamically
-    async function loadAdvancedAI() {
-        try {
-            if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-                return await window.moduleLoader.loadAdvancedAIModule();
-            } else {
-                console.log('Using optimized fallback AI functions');
-                return createFallbackAdvancedAI();
-            }
-        } catch (error) {
-            console.error('Failed to load Advanced AI module:', error);
-            return createFallbackAdvancedAI();
-        }
-    }
-
-    // Fallback Advanced AI implementation when module loading fails
-    function createFallbackAdvancedAI() {
-        return {
-            createEnhancedAIPrompt: (temporalAnalysis) => {
-                return `You are an AI assistant helping parents and pet owners monitor their loved ones. Analyze this image/scene and provide a JSON response with:
-{
-    "scene_description": "brief description",
-    "subjects": [{"type": "Baby/Pet/Dog/Cat/Person", "state": "description", "confidence": 0.0-1.0}],
-    "safety_assessment": {"level": "Safe/Warning/Danger", "reason": "explanation"}
-}`;
-            },
-            analyzeTemporalChanges: (frameHistory) => {
-                return {
-                    movementLevel: 'unknown',
-                    context: 'Advanced temporal analysis unavailable - using basic mode.',
-                    confidence: 0.5
-                };
-            },
-            getSensitivityMultiplier: () => 1.0,
-            getMovementThreshold: () => 1000
-        };
-    }
-
     // ENHANCED ERROR HANDLING: Camera initialization with retry logic
     async function initCamera(retryCount = 0) {
         const maxRetries = 2;
@@ -1536,15 +1507,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const sequence = ++analysisSequence;
         
         try {
-            // Load Advanced AI module for temporal analysis
-            const advancedAI = await loadAdvancedAI();
-            
             // Analyze temporal changes across frames
-            const temporalAnalysis = advancedAI.analyzeTemporalChanges(frameHistoryData);
+            const temporalAnalysis = analyzeTemporalChanges(frameHistoryData);
             console.log("Temporal analysis:", temporalAnalysis);
             
             // Create enhanced AI prompt with temporal context
-            const prompt = advancedAI.createEnhancedAIPrompt(temporalAnalysis);
+            const prompt = createEnhancedAIPrompt(temporalAnalysis);
             
             // Get the current (latest) frame for AI analysis
             const currentImageData = frameHistoryData[frameHistoryData.length - 1];
@@ -1629,6 +1597,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             // Add text-to-speech for urgent alerts
                             speakAlert(aiResult, severity);
                         }
+
+                        notifyResult(aiResult);
                     }
                 } catch (parseError) {
                     console.error("Error parsing AI response:", parseError);
@@ -2468,6 +2438,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Save preferences from form
     async function savePreferences() {
+        frameCache.clear(); // New zones or sensitivity: look at the picture again
         console.log('🔧 Saving preferences from form');
         userPreferences = collectPreferencesFromForm();
         window.userPreferences = userPreferences; // Update global reference
@@ -2818,6 +2789,9 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     addZoneBtn.addEventListener('click', () => {
+        // Drawing a zone means zones are wanted
+        userPreferences.zonesEnabled = true;
+        saveUserPreferences();
         hidePreferencesModal();
         enterZoneMode();
     });
@@ -2967,6 +2941,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Only add zone if it has meaningful size
         if (currentDrawingZone.width > 2 && currentDrawingZone.height > 2) {
             currentZones.push(currentDrawingZone);
+            persistZones();
             console.log('Zone created:', currentDrawingZone);
         }
         
@@ -3060,6 +3035,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const zone = currentZones.find(z => z.id === zoneId);
                 if (zone) {
                     zone.enabled = e.target.checked;
+                    persistZones();
                     updateZoneDisplay();
                 }
             });
@@ -3081,9 +3057,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Keep drawn zones at once: reopening Settings reloads the saved list
+    function persistZones() {
+        userPreferences.monitoringZones = [...currentZones];
+        frameCache.clear();
+        saveUserPreferences();
+    }
+
     // Delete a monitoring zone
     function deleteZone(zoneId) {
         currentZones = currentZones.filter(zone => zone.id !== zoneId);
+        persistZones();
         updateZoneDisplay();
         updateZoneList();
     }
@@ -3104,6 +3088,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const finishEdit = () => {
             zone.name = input.value || `Zone ${currentZones.indexOf(zone) + 1}`;
+            persistZones();
             updateZoneList();
             updateZoneDisplay();
         };
@@ -3122,6 +3107,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (confirm('Are you sure you want to remove all monitoring zones?')) {
             currentZones = [];
+            persistZones();
             updateZoneDisplay();
             updateZoneList();
         }
@@ -4183,6 +4169,22 @@ function sendCriticalNotification(alertData) {
     }
 }
 
+// Notification for an analysis result; the user's preferences filter it
+function notifyResult(aiResult) {
+    if (!('Notification' in window)) return;
+    const { score } = classifyAlertSeverity(aiResult.alert, aiResult);
+    const objects = aiResult.objects || [];
+    sendCriticalNotification({
+        alert: aiResult.alert,
+        // A "safe" answer is never more than general activity
+        severity: aiResult.alert.type === 'safe' ? Math.min(score, 4) : score,
+        scene: aiResult.scene,
+        hasPetsOrBabies: aiResult.hasPetsOrBabies
+            ? { babies: objects.some(o => /baby|toddler/i.test(o.type)) }
+            : null
+    });
+}
+
 // Determine if notification should be sent based on user preferences
 function shouldSendNotification(alertData) {
     const { alert, severity } = alertData;
@@ -4268,7 +4270,12 @@ function createNotificationContent(alertData) {
 // Show direct notification (fallback when no service worker)
 function showDirectNotification(notificationData) {
     try {
-        const notification = new Notification(notificationData.title, notificationData.options);
+        const { actions, ...options } = notificationData.options;
+        const notification = new Notification(notificationData.title, {
+            ...options,
+            // Sound again for a repeated danger instead of silently replacing it
+            renotify: options.requireInteraction === true
+        });
         
         notification.onclick = function(event) {
             console.log('🔔 Notification clicked');
