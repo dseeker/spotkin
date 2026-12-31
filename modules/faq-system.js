@@ -243,12 +243,12 @@ npx serve .
                         {
                             id: 'data-storage',
                             question: 'Where is my data stored and is it secure?',
-                            answer: `**What leaves your device:**
+                            answer: `**Your privacy: what leaves your device**
 - Camera pictures are sent to a third-party AI model for analysis, through Endemic Media Relay
 - If you pair a second device, it receives the results and live video over an encrypted peer-to-peer connection
 
-**What stays in your browser:**
-- Settings, monitoring zones and history (with small thumbnails)
+**What stays in your browser (local storage):**
+- Settings and monitoring zones (settings are encrypted) and history with small thumbnails
 
 You can clear the history from the History tab, or clear the site's data in your browser. No account is needed.
 
