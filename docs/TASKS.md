@@ -6,23 +6,26 @@ This document tracks coding tasks and implementation details.
 
 Checked against the code. Earlier "production ready", "83% complete" and test-count claims were not accurate, and many Cypress tests were failing. Checkmarks below record what was written, not what is switched on.
 
-**Live**
+**Live on `main`**
 - Camera, snapshots and 10-second monitoring; AI analysis through Relay (`glm-5.3-flash`); unchanged frames are not sent
 - Device pairing over PeerJS with QR code (STUN only, no TURN)
-- Preferences, monitoring zones, history, help modal, setup wizard (from its button only), FAQ and feedback scripts
 
-**Written but switched off in `index.html`**
-- Module loader, and with it the daily summary module, onboarding system, contextual help and advanced AI module (`app.js` uses simple fallbacks for some)
-- Service worker, so there is no offline use, caching or push; the page unregisters it on load
-- Setup wizard auto-start on first visit
+**On `test/cypress-repair`, not merged**
+- Alert notifications are sent for results; zones are saved and sent to the AI; the full prompt and movement check are used
+- Saved settings survive a reload after a first visit
+- Setup wizard applies its choices and opens on a first visit
+- Summary of today's checks in the History tab, worked out in the browser
+- Removed: module loader and its modules, old help modal, background sync, service worker
 
 **Open**
 - Owner: revoke the old TURN token (still in git history)
 - Owner: set the new TURN key, then merge and deploy the Worker change (`fix/SPOTKIN-1-turn-token`); any push to `main` that touches `cloudflare-worker/**` deploys it
 - Then set `TURN_CREDENTIALS_URL` in `modules/device-bridge.js` and add the Worker to `connect-src`
-- Full Cypress run on this branch (retries off, 30 December 2026): 425 of 574 pass, 133 fail, 16 skipped by a failed setup hook. Most failures are tests for switched-off features
-- Decide for each switched-off feature: turn it on, or remove it and its tests
-- Test with a real camera and watch the Relay request count
+- Voice alerts send the alert text to Puter once the toggle fix is merged; consider the browser's built-in speech
+- Zones can only be drawn with a mouse, not by touch
+- Movement is judged from picture file size; test with a real camera and watch the Relay request count
+- Notifications do not work on Android Chrome without a service worker
+- Older sections below describe removed features and are not accurate
 
 ## ✅ COMPLETED IMPLEMENTATION TASKS
 

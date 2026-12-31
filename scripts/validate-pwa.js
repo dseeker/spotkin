@@ -20,7 +20,6 @@ class PWAValidator {
         
         try {
             await this.validateManifest();
-            await this.validateServiceWorker();
             await this.validateIcons();
             await this.validateHTMLMeta();
             await this.validateHTTPS();
@@ -96,52 +95,6 @@ class PWAValidator {
         }
 
         console.log('✅ Manifest validation complete\n');
-    }
-
-    async validateServiceWorker() {
-        console.log('⚙️ Validating Service Worker...');
-        
-        const swPath = path.join(__dirname, '..', 'sw.js');
-        
-        if (!fs.existsSync(swPath)) {
-            this.errors.push('Service worker file (sw.js) not found');
-            return;
-        }
-
-        const swContent = fs.readFileSync(swPath, 'utf-8');
-        
-        // Check for essential service worker features
-        const requiredFeatures = [
-            { pattern: /addEventListener\(['"]install['"]/, message: 'Install event listener' },
-            { pattern: /addEventListener\(['"]activate['"]/, message: 'Activate event listener' },
-            { pattern: /addEventListener\(['"]fetch['"]/, message: 'Fetch event listener' },
-            { pattern: /caches\.open/, message: 'Cache API usage' },
-            { pattern: /cache\.addAll|cache\.add/, message: 'Cache population' }
-        ];
-
-        requiredFeatures.forEach(({ pattern, message }) => {
-            if (pattern.test(swContent)) {
-                this.passed.push(`Service worker implements ${message}`);
-            } else {
-                this.warnings.push(`Service worker missing ${message}`);
-            }
-        });
-
-        // Check for notification support
-        if (/addEventListener\(['"]push['"]/.test(swContent)) {
-            this.passed.push('Service worker supports push notifications');
-        } else {
-            this.warnings.push('Service worker does not implement push notifications');
-        }
-
-        // Check for background sync
-        if (/addEventListener\(['"]sync['"]/.test(swContent)) {
-            this.passed.push('Service worker supports background sync');
-        } else {
-            this.warnings.push('Service worker does not implement background sync');
-        }
-
-        console.log('✅ Service worker validation complete\n');
     }
 
     async validateIcons() {
@@ -250,26 +203,6 @@ class PWAValidator {
         }
 
         console.log('✅ HTTPS validation complete\n');
-    }
-
-    async testServiceWorkerRegistration() {
-        console.log('🧪 Testing Service Worker Registration...');
-        
-        return new Promise((resolve) => {
-            const testUrl = `${this.baseUrl}/sw.js`;
-            
-            http.get(testUrl, (res) => {
-                if (res.statusCode === 200) {
-                    this.passed.push('Service worker accessible via HTTP');
-                } else {
-                    this.errors.push(`Service worker returned status ${res.statusCode}`);
-                }
-                resolve();
-            }).on('error', (error) => {
-                this.errors.push(`Service worker not accessible: ${error.message}`);
-                resolve();
-            });
-        });
     }
 
     generateReport() {

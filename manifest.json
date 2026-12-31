@@ -91,19 +91,14 @@
   "features": [
     "camera",
     "microphone",
-    "background-sync",
     "push-messaging",
-    "offline-support",
     "installability"
   ],
   "capabilities": [
-    "background_sync",
     "push_messaging",
     "share_target",
     "shortcuts",
-    "offline_support",
-    "splash_screen",
-    "smart_queue_management"
+    "splash_screen"
   ],
   "edge_side_panel": {
     "preferred_width": 400
@@ -119,17 +114,11 @@
   "permissions": {
     "camera": "Required for AI monitoring functionality",
     "microphone": "Optional for voice alerts",
-    "notifications": "Optional for critical alerts",
-    "background-sync": "For offline data management"
+    "notifications": "Optional for critical alerts"
   },
   "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4e53b7",
   "related_applications": [],
   "prefer_related_applications": false,
-  "app": {
-    "background": {
-      "scripts": ["service-worker.js"]
-    }
-  },
   "shortcuts": [
     {
       "name": "Start Pet Monitoring",

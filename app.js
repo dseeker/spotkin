@@ -1946,7 +1946,38 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Update the history display
+    // Today's counts and latest concern, worked out here from the saved history
+    function updateDailySummary() {
+        const box = document.getElementById('daily-summary');
+        const summary = summarizeDay(historyData);
+        box.classList.toggle('hidden', !summary);
+        if (!summary) return box.replaceChildren();
+
+        const line = (text, className = '') => {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = text;
+            paragraph.className = className;
+            return paragraph;
+        };
+        const { checks, levels, subjects, lastConcern } = summary;
+        const lines = [
+            line('Today', 'font-semibold'),
+            line(`${checks} checks: ${levels.safe} safe, ${levels.warning} warning, ${levels.danger} danger`)
+        ];
+        if (subjects.length) lines.push(line(`Seen: ${subjects.join(', ')}`));
+        if (lastConcern) {
+            const time = new Date(lastConcern.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            lines.push(line(`Latest concern at ${time}: ${lastConcern.alert.message}`));
+        }
+        // The history holds a limited number of entries
+        if (historyData.length >= MAX_HISTORY_ITEMS) {
+            lines.push(line(`Counts cover the latest ${MAX_HISTORY_ITEMS} checks only.`, 'text-xs'));
+        }
+        box.replaceChildren(...lines);
+    }
+
     function updateHistoryDisplay() {
+        updateDailySummary();
         console.log('updateHistoryDisplay() called. History data length:', historyData.length); // Added log
         if (historyData.length === 0) {
             // Show empty message

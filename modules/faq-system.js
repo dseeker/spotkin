@@ -31,7 +31,7 @@ class FAQSystem {
 4. **Test Analysis**: Take your first snapshot to test the system
 5. **Start Monitoring**: Begin continuous monitoring when ready
 
-💡 **Pro Tip**: The onboarding tutorial will guide you through each step automatically on your first visit.`,
+💡 **Pro Tip**: A setup wizard opens on your first visit. You can run it again from Settings.`,
                             tags: ['setup', 'first-time', 'tutorial', 'onboarding'],
                             category: 'getting-started',
                             difficulty: 'beginner',
@@ -308,7 +308,7 @@ npx serve .
 4. Tap "Add" to install
 
 **Benefits of Installing:**
-- Works offline for basic features
+- Needs an internet connection: pictures are analysed online
 - Faster loading times
 - Full-screen experience
 - Push notifications (coming soon)
