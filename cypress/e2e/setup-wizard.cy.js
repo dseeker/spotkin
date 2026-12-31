@@ -5,7 +5,7 @@ const acceptDisclaimer = () => {
     next();
 };
 const chooseMonitorType = (type) => cy.get(`input[name="monitor-type"][value="${type}"] + .monitor-type-card`).click();
-const stepHeading = () => cy.get('#setup-wizard .setup-step:visible h3');
+const stepHeading = () => cy.get('#setup-wizard .setup-step:not(.hidden) h3').should('be.visible');
 
 describe('Setup Wizard', () => {
     beforeEach(() => {
@@ -17,7 +17,12 @@ describe('Setup Wizard', () => {
     });
 
     it('should show setup wizard on first visit', () => {
-        cy.reload();
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                win.firstVisit = true;
+                win.localStorage.clear();
+            }
+        });
         cy.get('#setup-wizard', { timeout: 10000 }).should('be.visible');
         cy.get('#setup-wizard .wizard-title').should('contain', 'Welcome to SpotKin');
     });
@@ -48,7 +53,7 @@ describe('Setup Wizard', () => {
         // Step 4: Alert Preferences
         stepHeading().should('contain', 'Alert Preferences');
         cy.get('#wizard-movement-alerts').check();
-        cy.get('#wizard-cry-detection').check();
+        cy.get('#wizard-safety-alerts').check();
         cy.get('#setup-finish').click();
 
         // Verify completion
@@ -76,7 +81,7 @@ describe('Setup Wizard', () => {
 
         // Step 4: Pet alerts
         cy.get('#wizard-unusual-behavior').check();
-        cy.get('#wizard-distress-sounds').check();
+        cy.get('#wizard-safety-alerts').check();
         cy.get('#setup-finish').click();
 
         cy.get('#setup-wizard').should('not.be.visible');
@@ -142,7 +147,7 @@ describe('Setup Wizard', () => {
         // Setup should not be marked as completed
         cy.window().then((win) => {
             const completed = win.localStorage.getItem('spotkin-setup-completed');
-            expect(completed).to.be.null;
+            expect(completed).to.equal('false'); // closed, so it will not reopen
         });
     });
 
@@ -213,35 +218,76 @@ describe('Setup Wizard', () => {
         cy.get('#positioning-tips').should('be.visible').and('contain', 'main activity areas');
     });
 
-    it('should integrate with existing preferences system', () => {
-        // Set some initial preferences
+    it('should apply the choices and keep the other settings', () => {
         cy.window().then((win) => {
-            win.localStorage.setItem('spotkin-preferences', JSON.stringify({
-                sensitivity: 7,
-                soundEnabled: true,
-                monitoringEnabled: false
-            }));
-        });
-
-        cy.window().then((win) => {
+            win.userPreferences.movementThreshold = 1700;
             win.showSetupWizard();
         });
 
-        // Complete wizard
         acceptDisclaimer();
         chooseMonitorType('baby');
         next();
+        cy.window().then((win) => cy.stub(win, 'confirm').returns(true));
         next();
         next();
-        cy.get('#wizard-cry-detection').check();
+        cy.get('#wizard-sensitivity').select('high');
+        cy.get('#wizard-movement-alerts').uncheck();
+        cy.get('#wizard-sound-alerts').uncheck();
         cy.get('#setup-finish').click();
 
-        // Verify preferences were updated but existing ones preserved
-        cy.window().then((win) => {
-            const prefs = JSON.parse(win.localStorage.getItem('spotkin-preferences'));
-            expect(prefs.sensitivity).to.equal(7); // Preserved
-            expect(prefs.soundEnabled).to.be.true; // Preserved
-            expect(prefs.monitoringEnabled).to.be.true; // Updated by wizard
+        // Saved, not just in memory: check after a reload
+        cy.wait(1000);
+        cy.reload();
+        cy.window().should('have.prop', 'appReady', true);
+        cy.window().its('userPreferences').should((prefs) => {
+            expect(prefs).to.include({
+                analysisSensitivity: 'high',
+                alertMovement: false,
+                alertSafety: true,
+                soundAlerts: false,
+                monitorType: 'baby',
+                movementThreshold: 1700
+            });
         });
+    });
+
+    it('should show the real camera on the camera step', () => {
+        cy.window().then((win) => win.showSetupWizard());
+        acceptDisclaimer();
+        chooseMonitorType('pet');
+        next();
+        cy.get('#wizard-start-camera').click();
+        cy.get('#wizard-camera-preview video').should(($video) => {
+            expect($video[0].videoWidth).to.be.greaterThan(0);
+        });
+    });
+
+    it('should not open again after being closed with the X', () => {
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                // Only the first load is a first visit; the reload keeps storage
+                if (!win.sessionStorage.getItem('visited')) {
+                    win.sessionStorage.setItem('visited', '1');
+                    win.firstVisit = true;
+                    win.localStorage.clear();
+                }
+            }
+        });
+        cy.get('#setup-wizard').should('be.visible');
+        cy.get('#setup-wizard-close').click();
+        cy.reload();
+        cy.window().should('have.prop', 'appReady', true);
+        cy.get('#setup-wizard').should('not.be.visible');
+    });
+
+    it('should not open by itself when a link asks for something else', () => {
+        cy.visit('/?action=history', {
+            onBeforeLoad(win) {
+                win.firstVisit = true;
+                win.localStorage.clear();
+            }
+        });
+        cy.window().should('have.prop', 'appReady', true);
+        cy.get('#setup-wizard').should('not.be.visible');
     });
 });

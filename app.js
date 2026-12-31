@@ -1,3 +1,10 @@
+// Read before anything is written: has this browser used SpotKin before?
+const isReturningVisitor = (() => {
+    try { return Object.keys(localStorage)
+            // security.js writes its key on every load, before this runs
+            .some((key) => key.startsWith('spotkin') && key !== 'spotkin-security-key'); } catch { return false; }
+})();
+
 // Global Error Handling
 console.log('🚀 SpotKin Application Initializing');
 
@@ -2673,6 +2680,15 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // The setup wizard saves its choices through this
+    window.updateUserPreferences = async (changes) => {
+        Object.assign(userPreferences, changes);
+        window.userPreferences = userPreferences;
+        applyPreferencesToUI();
+        frameCache.clear();
+        await saveUserPreferences();
+    };
+
     // Setup Wizard button
     const rerunSetupBtn = document.getElementById('rerun-setup-wizard');
     if (rerunSetupBtn) {
@@ -3302,6 +3318,11 @@ document.addEventListener('DOMContentLoaded', function() {
         console.warn('⚠️ Device bridge scripts not loaded');
     }
     
+    // First visit: open the setup wizard, unless a link asked for something else
+    if (!isReturningVisitor && !window.location.search && SetupWizard.shouldShowSetup()) {
+        showSetupWizard();
+    }
+
     console.log('✅ SpotKin application fully initialized');
     window.appReady = true;
 });
@@ -4178,7 +4199,7 @@ class SetupWizard {
         document.getElementById('setup-prev')?.addEventListener('click', () => this.prevStep());
         document.getElementById('setup-skip')?.addEventListener('click', () => this.skipSetup());
         document.getElementById('setup-finish')?.addEventListener('click', () => this.finishSetup());
-        document.getElementById('setup-wizard-close')?.addEventListener('click', () => this.closeWizard());
+        document.getElementById('setup-wizard-close')?.addEventListener('click', () => this.dismiss());
         
         // Monitor type selection
         document.querySelectorAll('input[name="monitor-type"]').forEach(radio => {
@@ -4191,15 +4212,6 @@ class SetupWizard {
         // Camera controls
         document.getElementById('wizard-start-camera')?.addEventListener('click', () => this.startWizardCamera());
         document.getElementById('wizard-switch-camera')?.addEventListener('click', () => this.switchWizardCamera());
-        
-        // Zone controls
-        document.getElementById('wizard-add-zone')?.addEventListener('click', () => this.addMonitoringZone());
-        document.getElementById('wizard-clear-zones')?.addEventListener('click', () => this.clearMonitoringZones());
-        
-        // Skip zones checkbox
-        document.getElementById('skip-zones')?.addEventListener('change', (e) => {
-            this.setupData.skipZones = e.target.checked;
-        });
         
         // Monitor type cards
         document.querySelectorAll('.monitor-type-card').forEach(card => {
@@ -4217,6 +4229,7 @@ class SetupWizard {
             modal.classList.remove('hidden');
             this.currentStep = 1;
             this.updateWizardDisplay();
+            this.showCurrentPreferences();
             
             // Focus first interactive element
             setTimeout(() => {
@@ -4227,6 +4240,7 @@ class SetupWizard {
     }
     
     hide() {
+        clearInterval(this.previewTimer);
         const modal = document.getElementById('setup-wizard');
         if (modal) {
             modal.classList.add('hidden');
@@ -4315,6 +4329,10 @@ class SetupWizard {
             progressText.textContent = `Step ${this.currentStep} of ${this.totalSteps}`;
         }
         
+        // Each step starts at its top
+        const panel = document.getElementById('setup-wizard')?.firstElementChild;
+        if (panel) panel.scrollTop = 0;
+
         // Show/hide steps
         document.querySelectorAll('.setup-step').forEach((step, index) => {
             step.classList.toggle('hidden', index + 1 !== this.currentStep);
@@ -4357,9 +4375,6 @@ class SetupWizard {
             case 3:
                 this.populateCameraPositioningTips();
                 break;
-            case 4:
-                this.populateAlertTypes();
-                break;
         }
     }
     
@@ -4395,85 +4410,56 @@ class SetupWizard {
         tipsContainer.innerHTML = selectedTips.map(tip => `<li>• ${tip}</li>`).join('');
     }
     
-    populateAlertTypes() {
-        const typesContainer = document.getElementById('wizard-alert-types');
-        if (!typesContainer) return;
-        
-        const alertTypes = {
-            baby: [
-                { id: 'cry-detection', label: 'Crying detection', checked: true },
-                { id: 'movement-alerts', label: 'Unusual movement patterns', checked: true },
-                { id: 'position-alerts', label: 'Position changes', checked: true },
-                { id: 'safety-hazards', label: 'Safety hazards in area', checked: true },
-                { id: 'no-movement', label: 'Extended periods of no movement', checked: false }
-            ],
-            pet: [
-                { id: 'distress-sounds', label: 'Distress sounds', checked: true },
-                { id: 'unusual-behavior', label: 'Unusual behavior patterns', checked: true },
-                { id: 'activity-levels', label: 'Abnormal activity levels', checked: false },
-                { id: 'area-access', label: 'Access to restricted areas', checked: true },
-                { id: 'destructive-behavior', label: 'Destructive behavior', checked: false }
-            ],
-            general: [
-                { id: 'motion-detection', label: 'Motion detection', checked: true },
-                { id: 'security-alerts', label: 'Security concerns', checked: true },
-                { id: 'unusual-activity', label: 'Unusual activity', checked: true },
-                { id: 'area-intrusion', label: 'Restricted area intrusion', checked: false }
-            ]
-        };
-        
-        const selectedTypes = alertTypes[this.setupData.monitorType] || alertTypes.general;
-        
-        typesContainer.innerHTML = selectedTypes.map(type => `
-            <label class="flex items-center">
-                <input type="checkbox" id="wizard-${type.id}" class="form-checkbox" ${type.checked ? 'checked' : ''}>
-                <span class="ml-2 text-sm">${type.label}</span>
-            </label>
-        `).join('');
-    }
-    
+    // Show the same camera the app uses
     startWizardCamera() {
-        // This would integrate with existing camera functionality
-        console.log('Starting wizard camera...');
-        // For now, just show a placeholder
+        const camera = document.getElementById('camera');
         const preview = document.getElementById('wizard-camera-preview');
-        if (preview) {
-            preview.innerHTML = '<div class="text-green-600"><i class="fas fa-video text-4xl mb-2"></i><p>Camera active (preview)</p></div>';
+        if (!camera || !preview) return;
+        if (!camera.srcObject) {
+            document.getElementById('start-camera-btn')?.click();
         }
-        this.setupData.cameraPosition = 'configured';
+
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.className = 'w-full h-full object-contain';
+
+        clearInterval(this.previewTimer);
+        this.previewTimer = setInterval(() => {
+            if (!camera.srcObject || video.srcObject === camera.srcObject) return;
+            video.srcObject = camera.srcObject;
+            preview.replaceChildren(video);
+            this.setupData.cameraPosition = 'configured';
+        }, 300);
     }
-    
+
     switchWizardCamera() {
-        console.log('Switching wizard camera...');
-        // This would integrate with camera switching logic
+        if (!document.getElementById('camera')?.srcObject) return;
+        document.getElementById('toggle-camera')?.click();
     }
-    
-    addMonitoringZone() {
-        console.log('Adding monitoring zone...');
-        // This would integrate with zone drawing functionality
-        const canvas = document.getElementById('wizard-zone-canvas');
-        if (canvas) {
-            // Simple placeholder zone
-            const ctx = canvas.getContext('2d');
-            ctx.strokeStyle = '#4f46e5';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(50, 50, 200, 100);
-            
-            this.setupData.monitoringZones.push({
-                x: 50, y: 50, width: 200, height: 100
-            });
-        }
+
+    // Running the wizard again starts from the settings already chosen
+    showCurrentPreferences() {
+        const set = (id, value) => {
+            const element = document.getElementById(id);
+            if (element) element[element.type === 'checkbox' ? 'checked' : 'value'] = value;
+        };
+        const current = window.userPreferences || {};
+        set('wizard-sensitivity', current.analysisSensitivity || 'medium');
+        set('wizard-movement-alerts', current.alertMovement !== false);
+        set('wizard-safety-alerts', current.alertSafety !== false);
+        set('wizard-unusual-behavior', current.alertUnusual !== false);
+        set('wizard-sound-alerts', current.soundAlerts !== false);
+        set('wizard-push-notifications', current.notificationsEnabled === true);
     }
-    
-    clearMonitoringZones() {
-        const canvas = document.getElementById('wizard-zone-canvas');
-        if (canvas) {
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
-        this.setupData.monitoringZones = [];
+
+    // Closing with the X also counts as an answer: do not open again by itself
+    dismiss() {
+        if (SetupWizard.shouldShowSetup()) this.markSetupCompleted(false);
+        this.closeWizard();
     }
-    
+
     skipSetup() {
         if (confirm('Are you sure you want to skip the setup wizard? You can always run it again later from settings.')) {
             this.closeWizard();
@@ -4499,38 +4485,35 @@ class SetupWizard {
     }
     
     collectFinalPreferences() {
+        const checked = (id) => document.getElementById(id)?.checked || false;
         this.setupData.alertPreferences = {
-            sensitivity: document.getElementById('wizard-sensitivity')?.value || 'medium',
-            soundAlerts: document.getElementById('wizard-sound-alerts')?.checked || false,
-            pushNotifications: document.getElementById('wizard-push-notifications')?.checked || false,
-            visualAlerts: document.getElementById('wizard-visual-alerts')?.checked || false
+            analysisSensitivity: document.getElementById('wizard-sensitivity')?.value || 'medium',
+            alertMovement: checked('wizard-movement-alerts'),
+            alertSafety: checked('wizard-safety-alerts'),
+            alertUnusual: checked('wizard-unusual-behavior'),
+            soundAlerts: checked('wizard-sound-alerts'),
+            notificationsEnabled: checked('wizard-push-notifications')
         };
-        
-        // Collect alert type preferences
-        const alertTypes = {};
-        document.querySelectorAll('#wizard-alert-types input[type="checkbox"]').forEach(checkbox => {
-            alertTypes[checkbox.id.replace('wizard-', '')] = checkbox.checked;
-        });
-        this.setupData.alertPreferences.alertTypes = alertTypes;
     }
     
     applySetupSettings() {
-        // Apply settings to the main application
+        localStorage.setItem('spotkin-setup-data', JSON.stringify(this.setupData));
+
         const preferences = {
             ...this.setupData.alertPreferences,
-            monitorType: this.setupData.monitorType,
-            setupCompleted: true
+            monitorType: this.setupData.monitorType
         };
-        
-        // Save to localStorage
-        localStorage.setItem('spotkin-setup-data', JSON.stringify(this.setupData));
-        
-        // Apply to existing preference system
-        if (typeof updateUserPreferences === 'function') {
-            updateUserPreferences(preferences);
+        window.updateUserPreferences?.(preferences);
+
+        // Notifications only work once the browser has given permission
+        if (preferences.notificationsEnabled) {
+            requestNotificationPermission().then((permission) => {
+                if (permission !== 'granted') {
+                    window.updateUserPreferences?.({ notificationsEnabled: false });
+                    showNotificationPermissionDenied();
+                }
+            });
         }
-        
-        console.log('✅ Setup wizard completed:', this.setupData);
     }
     
     markSetupCompleted(completed) {
@@ -4598,25 +4581,11 @@ class SetupWizard {
         const completed = localStorage.getItem('spotkin-setup-completed');
         return completed !== 'true' && completed !== 'false'; // Show on first visit
     }
-    
-    static showSetupIfNeeded() {
-        if (SetupWizard.shouldShowSetup()) {
-            const wizard = new SetupWizard();
-            // Show setup after a brief delay to let page load
-            setTimeout(() => wizard.show(), 1000);
-            return wizard;
-        }
-        return null;
-    }
 }
 
 // Initialize Setup Wizard
 let setupWizard = null;
 
-// Show setup wizard on first visit - DISABLED FOR MANUAL-ONLY
-/* document.addEventListener('DOMContentLoaded', () => {
-    setupWizard = SetupWizard.showSetupIfNeeded();
-}); */
 
 // Add button to rerun setup wizard (for testing/access later)
 function showSetupWizard() {
@@ -4700,11 +4669,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(handleDemoResponsiveLayout, 100); // Delay to ensure DOM is ready
     window.addEventListener('resize', handleDemoResponsiveLayout);
     window.addEventListener('load', handleDemoResponsiveLayout);
-    
-    // COMPLETELY DISABLE ALL ONBOARDING/WELCOME SYSTEMS
-    localStorage.setItem('spotkin_onboarding_completed', 'true');
-    localStorage.setItem('spotkin_first_use', new Date().toISOString());
-    localStorage.setItem('spotkin_welcome_dismissed', 'true');
 
     // Help opens the FAQ
     if (helpBtn) {
@@ -4749,7 +4713,8 @@ async function initializePreferenceMigration() {
 
 // Show migration success message to user
 function showMigrationSuccessMessage(result) {
-    if (!result.migrated) return;
+    // Nothing to announce to someone who has only just arrived
+    if (!result.migrated || !isReturningVisitor) return;
     
     const migrationMsg = document.createElement('div');
     migrationMsg.className = 'fixed top-4 left-4 right-4 bg-gradient-to-r from-green-500 to-blue-500 text-white p-4 rounded-lg shadow-lg z-50 animate-slide-down';

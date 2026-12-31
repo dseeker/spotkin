@@ -18,13 +18,14 @@ class SpotKinSecurity {
             let keyData = localStorage.getItem('spotkin-security-key');
             
             if (!keyData) {
-                // Generate new encryption key
-                this.encryptionKey = await this.generateEncryptionKey();
-                // Store securely (in production, use more secure storage)
+                // The key is derived from the stored id, so that the next visit
+                // can read what this one saves
+                const keyId = this.generateKeyId();
                 localStorage.setItem('spotkin-security-key', JSON.stringify({
                     created: Date.now(),
-                    keyId: this.generateKeyId()
+                    keyId
                 }));
+                this.encryptionKey = await this.generateEncryptionKey(keyId);
             } else {
                 // Reconstruct key from stored data
                 const keyInfo = JSON.parse(keyData);

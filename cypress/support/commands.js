@@ -15,6 +15,13 @@ Cypress.Commands.add('startCamera', () => {
   cy.get('#camera').should(($video) => expect($video[0].videoWidth).to.be.greaterThan(0));
 });
 
+// Most specs test the app after setup; the wizard spec removes this flag
+Cypress.on('window:before:load', (win) => {
+  if (!win.firstVisit && win.localStorage.getItem('spotkin-setup-completed') === null) {
+    win.localStorage.setItem('spotkin-setup-completed', 'false');
+  }
+});
+
 // Custom command for keyboard navigation
 Cypress.Commands.add('tab', { prevSubject: 'optional' }, (subject) => {
   return cy.wrap(subject).trigger('keydown', { keyCode: 9 });
