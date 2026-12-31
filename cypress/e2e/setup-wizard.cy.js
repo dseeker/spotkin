@@ -5,7 +5,7 @@ const acceptDisclaimer = () => {
     next();
 };
 const chooseMonitorType = (type) => cy.get(`input[name="monitor-type"][value="${type}"] + .monitor-type-card`).click();
-const stepHeading = () => cy.get('#setup-wizard .setup-step:not(.hidden) h3').should('be.visible');
+const stepHeading = () => cy.get('#setup-wizard .setup-step:not(.hidden) h3').scrollIntoView().should('be.visible');
 
 describe('Setup Wizard', () => {
     beforeEach(() => {
