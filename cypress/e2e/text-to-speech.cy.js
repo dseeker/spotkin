@@ -205,3 +205,27 @@ describe('Text-to-Speech System', () => {
     });
   });
 });
+describe('Spoken alerts stay in the browser', () => {
+  it('speaks a danger with the browser voice and sends the text nowhere', () => {
+    cy.intercept('**/*', (req) => {
+      expect(req.url).not.to.match(/puter|pollinations/);
+    });
+    cy.visit('/');
+    cy.window().should('have.prop', 'appReady', true);
+    cy.startCamera();
+    cy.window().then((win) => {
+      cy.stub(win.speechSynthesis, 'speak').as('speak');
+      cy.stub(win, 'analyzeImage').resolves(JSON.stringify({
+        scene_description: 'A baby near the top of the stairs',
+        subjects: [{ type: 'Baby', state: 'Climbing', confidence: 0.9 }],
+        safety_assessment: { level: 'Danger', reason: 'Baby is climbing the stairs' }
+      }));
+    });
+    cy.get('#voice-alerts-toggle').click();
+    cy.get('#toggle-monitoring').click();
+    cy.get('@speak').should((speak) => {
+      const spoken = speak.getCalls().map((call) => call.args[0].text).join(' ');
+      expect(spoken).to.include('danger alert');
+    });
+  });
+});

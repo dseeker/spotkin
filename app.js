@@ -2573,47 +2573,22 @@ document.addEventListener('DOMContentLoaded', function() {
         const message = generateAlertMessage(alertData, severity);
         console.log('🔊 Speaking alert:', message);
         
+        // The browser's own speech: the alert text is not sent to a speech service
+        if (!('speechSynthesis' in window)) {
+            console.warn('This browser cannot speak alerts');
+            return;
+        }
         try {
-            // Primary: Puter.js TTS (best quality, already integrated)
-            const audio = await puter.ai.txt2speech(message, {
-                voice: userPreferences.voiceType || 'Joanna',
-                engine: 'neural'
-            });
-            audio.play();
-            console.log('✅ TTS played via Puter.js');
+            const utterance = new SpeechSynthesisUtterance(message);
+            utterance.lang = 'en-US';
+            // Some browsers also offer online voices; prefer one on the device
+            const local = speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith('en'));
+            if (local) utterance.voice = local;
+            utterance.rate = 1.1;
+            utterance.volume = 0.8;
+            speechSynthesis.speak(utterance);
         } catch (error) {
-            console.log('⚠️ Puter.js TTS failed, trying Pollinations.ai:', error);
-            
-            try {
-                // Fallback: Pollinations.ai TTS
-                const voiceMap = {
-                    'Joanna': 'nova',
-                    'Matthew': 'onyx',
-                    'Amy': 'alloy',
-                    'Emma': 'shimmer'
-                };
-                
-                const voice = voiceMap[userPreferences.voiceType] || 'nova';
-                const audioUrl = `https://text.pollinations.ai/${encodeURIComponent(message)}?model=openai-audio&voice=${voice}`;
-                
-                const audio = new Audio(audioUrl);
-                audio.play();
-                console.log('✅ TTS played via Pollinations.ai');
-            } catch (fallbackError) {
-                console.log('⚠️ Pollinations.ai TTS failed, using Web Speech API:', fallbackError);
-                
-                // Final fallback: Web Speech API
-                if ('speechSynthesis' in window) {
-                    const utterance = new SpeechSynthesisUtterance(message);
-                    utterance.rate = 1.1;
-                    utterance.pitch = 1.0;
-                    utterance.volume = 0.8;
-                    speechSynthesis.speak(utterance);
-                    console.log('✅ TTS played via Web Speech API');
-                } else {
-                    console.error('❌ No TTS methods available');
-                }
-            }
+            console.error('Failed to speak the alert:', error);
         }
     }
     

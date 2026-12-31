@@ -6,11 +6,11 @@ This document tracks coding tasks and implementation details.
 
 Checked against the code. Earlier "production ready", "83% complete" and test-count claims were not accurate, and many Cypress tests were failing. Checkmarks below record what was written, not what is switched on.
 
-**Live on `main`**
+**Live**
 - Camera, snapshots and 10-second monitoring; AI analysis through Relay (`glm-5.3-flash`); unchanged frames are not sent
 - Device pairing over PeerJS with QR code (STUN only, no TURN)
 
-**On `test/cypress-repair`, not merged**
+**Added 31 December 2026**
 - Alert notifications are sent for results; zones are saved and sent to the AI; the full prompt and movement check are used
 - Saved settings survive a reload after a first visit
 - Setup wizard applies its choices and opens on a first visit
@@ -21,7 +21,7 @@ Checked against the code. Earlier "production ready", "83% complete" and test-co
 - Owner: revoke the old TURN token (still in git history)
 - Owner: set the new TURN key, then merge and deploy the Worker change (`fix/SPOTKIN-1-turn-token`); any push to `main` that touches `cloudflare-worker/**` deploys it
 - Then set `TURN_CREDENTIALS_URL` in `modules/device-bridge.js` and add the Worker to `connect-src`
-- Voice alerts send the alert text to Puter once the toggle fix is merged; consider the browser's built-in speech
+- `privacy.html` and `privacy-policy.html` still say Puter is used for speech; voice alerts now use the browser
 - Zones can only be drawn with a mouse, not by touch
 - Movement is judged from picture file size; test with a real camera and watch the Relay request count
 - Notifications do not work on Android Chrome without a service worker
