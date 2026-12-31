@@ -325,7 +325,7 @@ describe('Legal Pages - Comprehensive Testing Suite', () => {
         it('should have current dates in all legal documents', () => {
             const currentYear = new Date().getFullYear().toString();
             const pages = [
-                { page: 'privacy-policy.html', updated: 'January 2025', year: currentYear },
+                { page: 'privacy-policy.html', updated: 'December 2026', year: currentYear },
                 { page: 'terms-of-service.html', updated: 'January 2025', year: currentYear },
                 { page: 'cookie-policy.html', updated: 'December 2024', year: '2024' }
             ];

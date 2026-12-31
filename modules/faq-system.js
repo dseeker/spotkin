@@ -243,38 +243,16 @@ npx serve .
                         {
                             id: 'data-storage',
                             question: 'Where is my data stored and is it secure?',
-                            answer: `SpotKin takes your privacy seriously:
+                            answer: `**What leaves your device:**
+- Camera pictures are sent to a third-party AI model for analysis, through Endemic Media Relay
+- If you pair a second device, it receives the results and live video over an encrypted peer-to-peer connection
 
-**Local Storage:**
-- All images and analysis results are stored locally in your browser
-- No video or images are sent to external servers
-- Data stays on your device and under your control
+**What stays in your browser:**
+- Settings, monitoring zones and history (with small thumbnails)
 
-**What We Store Locally:**
-- Analysis results and timestamps
-- User preferences and settings
-- Monitoring history and insights
-- Custom zones and configurations
+You can clear the history from the History tab, or clear the site's data in your browser. No account is needed.
 
-**Security Features:**
-1. **Encryption**: All local data is encrypted
-2. **No Cloud Storage**: Images never leave your device
-3. **Secure Connections**: All external requests use HTTPS
-4. **Privacy by Design**: Built with privacy as a core principle
-
-**AI Analysis:**
-- Uses privacy-focused AI models
-- Analysis happens in your browser when possible
-- Only metadata (not images) sent for external AI analysis
-- All communication is encrypted
-
-**Data Control:**
-- Export your data anytime
-- Clear all data from settings
-- Full control over what's stored
-- No tracking or user profiling
-
-🔐 **Privacy Promise**: Your family's privacy is our top priority. We never store, share, or sell your images or personal data.`,
+⚠️ Do not point the camera at anything you would not want an online service to process.`,
                             tags: ['privacy', 'security', 'data', 'storage', 'encryption'],
                             category: 'privacy-security',
                             difficulty: 'beginner',
