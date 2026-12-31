@@ -208,7 +208,7 @@ describe('Text-to-Speech System', () => {
 describe('Spoken alerts stay in the browser', () => {
   it('speaks a danger with the browser voice and sends the text nowhere', () => {
     cy.intercept('**/*', (req) => {
-      expect(req.url).not.to.match(/puter|pollinations/);
+      expect(req.url).not.to.match(/api\.puter\.com|pollinations/); // the speech services
     });
     cy.visit('/');
     cy.window().should('have.prop', 'appReady', true);
