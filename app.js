@@ -1459,36 +1459,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             console.error('Error taking snapshot:', error);
             
-            // Queue snapshot for background sync if processing fails
-            if (backgroundSyncManager) {
-                const snapshotData = {
-                    imageData: compressedImageData || compressImageForStorage(canvas, { 
-                        maxFileSize: 30 * 1024, // 30KB limit for background sync
-                        quality: 0.8,
-                        maxDimension: 800
-                    }),
-                    timestamp: Date.now(),
-                    frameHistory: frameHistory.slice(-3), // Only keep last 3 frames
-                    settings: {
-                        quality: 0.8,
-                        monitoring: isMonitoring,
-                        preferences: userPreferences
-                    }
-                };
-                
-                backgroundSyncManager.queueSnapshot(snapshotData.imageData, snapshotData.settings)
-                    .then(result => {
-                        if (result.queued) {
-                            showErrorState('Failed to process image now. Analysis queued for when connection is restored.');
-                        }
-                    })
-                    .catch(syncError => {
-                        console.error('❌ Failed to queue snapshot for background sync:', syncError);
-                        showErrorState('Failed to capture image. Please try again.');
-                    });
-            } else {
-                showErrorState('Failed to capture image. Please try again.');
-            }
+            showErrorState('Failed to capture image. Please try again.');
             
             // Reset processing flag on error
             isProcessingSnapshot = false;
@@ -1917,18 +1888,6 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         console.log('New history entry:', entry); // Added log
-        
-        // Background sync integration: Queue timeline event for synchronization
-        if (backgroundSyncManager) {
-            backgroundSyncManager.queueTimelineEvent({
-                type: 'analysis_result',
-                entry: entry,
-                priority: result.alert.type === 'danger' ? 'high' : 'normal',
-                source: 'spotkin_analysis'
-            }).catch(error => {
-                console.error('❌ Failed to queue timeline event for background sync:', error);
-            });
-        }
         
         // Add to the beginning of the history array
         historyData.unshift(entry);
@@ -2407,7 +2366,6 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('🔧 Modal display style:', window.getComputedStyle(preferencesModal).display);
         try {
             applyPreferencesToUI(); // Refresh form with current settings
-            updateSyncStatusDisplay(); // Otherwise queue counts are up to 10s old
             console.log('✅ applyPreferencesToUI() completed successfully');
         } catch (error) {
             console.error('❌ Error applying preferences to UI:', error);
@@ -2459,13 +2417,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         await saveUserPreferences();
         
-        // Queue preferences for background sync
-        if (backgroundSyncManager) {
-            backgroundSyncManager.queuePreferenceChange(userPreferences)
-                .catch(error => {
-                    console.error('❌ Failed to queue preferences for background sync:', error);
-                });
-        }
         
         hidePreferencesModal();
         
@@ -2727,8 +2678,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (rerunSetupBtn) {
         rerunSetupBtn.addEventListener('click', () => {
             hidePreferencesModal();
-            // Show manual welcome message when starting setup
-            showManualWelcomeMessage();
             showSetupWizard();
         });
     }
@@ -3320,31 +3269,13 @@ document.addEventListener('DOMContentLoaded', function() {
     
     console.log('Preferences system initialized');
     
-    // Initialize daily summary system
-    console.log('📊 Initializing daily summary system...');
-    setTimeout(async () => {
-        await initializeDailySummary();
-    }, 1000); // Delay to ensure all other systems are loaded
-    
-    // Start preloading non-critical modules in background
-    if (window.moduleLoader) {
-        window.moduleLoader.preloadModules();
-    }
-    
     // Initialize preference migration system first (critical for data integrity)
     setTimeout(async () => {
         await initializePreferenceMigration();
     }, 100);
     
-    // Initialize onboarding system for new users - MANUAL READY (no auto-trigger)
-    setTimeout(async () => {
-        await initializeOnboardingSystem();
-    }, 1500);
-    
-    // Initialize contextual help system
-    setTimeout(async () => {
-        await initializeContextualHelp();
-    }, 2000);
+    // Basic tooltips on the main controls
+    setTimeout(createFallbackTooltips, 2000);
     
     // Initialize FAQ system
     setTimeout(async () => {
@@ -3386,16 +3317,6 @@ function initPWACapabilities() {
     // Initial status check
     updateConnectionStatus();
     
-    // Setup background sync registration if supported
-    if ('serviceWorker' in navigator && 'sync' in window.ServiceWorkerRegistration.prototype) {
-        console.log('✅ Background sync supported');
-    }
-    
-    // Setup push notifications if supported
-    if ('serviceWorker' in navigator && 'PushManager' in window) {
-        console.log('✅ Push notifications supported');
-    }
-    
     // Setup installation prompt handling
     setupInstallPrompt();
     
@@ -3411,9 +3332,6 @@ function handleOnline() {
     
     // Show connection restored notification
     showConnectionNotification('online');
-    
-    // Retry any failed operations
-    retryFailedOperations();
 }
 
 function handleOffline() {
@@ -3477,12 +3395,6 @@ function showConnectionNotification(status) {
             notification.parentNode.removeChild(notification);
         }
     }, 4000);
-}
-
-function retryFailedOperations() {
-    // This could retry any queued operations that failed when offline
-    console.log('🔄 Retrying failed operations...');
-    // Implementation depends on specific needs
 }
 
 // Mobile Navigation Functionality
@@ -3576,15 +3488,6 @@ function initializeSplashScreen() {
             }
         }),
         
-        // Wait for service worker registration
-        new Promise(resolve => {
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.ready.then(resolve).catch(() => resolve());
-            } else {
-                resolve();
-            }
-        }),
-        
         // Remove artificial delay - show app as soon as possible
         Promise.resolve()
     ];
@@ -3638,16 +3541,6 @@ function initializeShareTarget() {
     if (sharedTitle || sharedText || sharedUrl) {
         console.log('📤 App launched via share target');
         handleSharedContent({ title: sharedTitle, text: sharedText, url: sharedUrl });
-    }
-    
-    // Register service worker message handler for shared files
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('message', (event) => {
-            if (event.data && event.data.type === 'SHARED_FILES') {
-                console.log('📤 Received shared files via service worker');
-                handleSharedFiles(event.data.files);
-            }
-        });
     }
     
     // Add share functionality to the app
@@ -4055,31 +3948,6 @@ function showOfflineErrorMessage(context) {
     }, 5000);
 }
 
-// Enhanced local storage with PWA awareness
-function saveToLocalStorageWithSync(key, data) {
-    try {
-        localStorage.setItem(key, JSON.stringify(data));
-        
-        // Queue for background sync if offline and service worker is available
-        if (!navigator.onLine && 'serviceWorker' in navigator) {
-            queueForBackgroundSync(key, data);
-        }
-        
-        return true;
-    } catch (error) {
-        console.error('Failed to save to localStorage:', error);
-        return false;
-    }
-}
-
-function queueForBackgroundSync(key, data) {
-    // This would queue data for sync when back online
-    // Implementation would depend on specific sync requirements
-    console.log('📝 Queued for background sync:', key);
-}
-
-// NOTIFICATION SYSTEM IMPLEMENTATION
-
 // Request notification permission
 async function requestNotificationPermission() {
     console.log('🔔 Requesting notification permission...');
@@ -4156,17 +4024,7 @@ function sendCriticalNotification(alertData) {
     // Create notification content
     const notificationData = createNotificationContent(alertData);
     
-    // Send via service worker if available, otherwise use direct notification
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-        // Send via service worker for better reliability
-        navigator.serviceWorker.controller.postMessage({
-            type: 'SHOW_NOTIFICATION',
-            data: notificationData
-        });
-    } else {
-        // Direct notification
-        showDirectNotification(notificationData);
-    }
+    showDirectNotification(notificationData);
 }
 
 // Notification for an analysis result; the user's preferences filter it
@@ -4325,14 +4183,7 @@ function sendMonitoringNotification(status, message) {
         }
     };
     
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({
-            type: 'SHOW_NOTIFICATION',
-            data: notificationData
-        });
-    } else {
-        showDirectNotification(notificationData);
-    }
+    showDirectNotification(notificationData);
 }
 
 // Test notification function (for debugging)
@@ -4822,42 +4673,10 @@ function showSetupWizard() {
 // Help Modal Functionality
 document.addEventListener('DOMContentLoaded', () => {
     const helpBtn = document.getElementById('help-btn');
-    const helpModal = document.getElementById('help-modal');
-    const helpCloseBtn = document.getElementById('help-modal-close');
-    const helpCloseBtn2 = document.getElementById('help-modal-close-btn');
-    const helpTabs = helpModal?.querySelectorAll('.help-tab');
-    const helpContents = helpModal?.querySelectorAll('.help-content');
-
     // Setup wizard button
     const setupWizardBtn = document.getElementById('setup-wizard-btn');
     if (setupWizardBtn) {
-        setupWizardBtn.addEventListener('click', async () => {
-            try {
-                // Show manual welcome message first
-                showManualWelcomeMessage();
-                
-                // Load onboarding system and start manually
-                if (window.onboardingSystem) {
-                    window.onboardingSystem.startOnboarding();
-                } else {
-                    // Try to initialize the onboarding system if not available
-                    await initializeOnboardingSystem();
-                    if (window.onboardingSystem) {
-                        window.onboardingSystem.startOnboarding();
-                    } else {
-                        console.warn('Onboarding system not available, showing setup wizard fallback');
-                        // Show the setup wizard modal directly as fallback
-                        if (typeof showSetupWizard === 'function') {
-                            showSetupWizard();
-                        }
-                    }
-                }
-            } catch (error) {
-                console.error('Failed to start setup wizard:', error);
-                // Fallback: show manual welcome message at least
-                showManualWelcomeMessage();
-            }
-        });
+        setupWizardBtn.addEventListener('click', showSetupWizard);
     }
 
     // Mobile Navigation
@@ -4931,1484 +4750,40 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('spotkin_first_use', new Date().toISOString());
     localStorage.setItem('spotkin_welcome_dismissed', 'true');
 
-    // Open help modal
+    // Help opens the FAQ
     if (helpBtn) {
-        helpBtn.addEventListener('click', async () => {
-            // First try to load and show comprehensive FAQ system
-            try {
-                const faqModule = window.moduleLoader ? await window.moduleLoader.loadFAQModule() : null;
-                if (faqModule) {
-                    faqModule.showFAQ();
-                    return;
-                }
-            } catch (error) {
-                console.warn('FAQ system not available, falling back to basic help modal');
-            }
-            
-            // Try to create fallback FAQ if no module loader
-            if (!window.moduleLoader && window.FAQSystem) {
-                try {
-                    if (!window.fallbackFAQ) {
-                        window.fallbackFAQ = new window.FAQSystem();
-                    }
-                    window.fallbackFAQ.showFAQ();
-                    return;
-                } catch (fallbackError) {
-                    console.warn('Fallback FAQ system failed:', fallbackError);
-                }
-            }
-            
-            // Fallback to basic help modal if FAQ system fails
-            if (helpModal) {
-                helpModal.classList.remove('hidden');
-                // Focus on first tab
-                const firstTab = helpModal.querySelector('.help-tab');
-                if (firstTab) firstTab.click();
-            }
-        });
-    }
-
-    // Close help modal - handle both close buttons
-    if (helpCloseBtn) {
-        helpCloseBtn.addEventListener('click', () => {
-            if (helpModal) {
-                helpModal.classList.add('hidden');
-            }
-        });
-    }
-    
-    if (helpCloseBtn2) {
-        helpCloseBtn2.addEventListener('click', () => {
-            if (helpModal) {
-                helpModal.classList.add('hidden');
-            }
-        });
-    }
-
-    // Close modal when clicking backdrop
-    if (helpModal) {
-        helpModal.addEventListener('click', (e) => {
-            if (e.target === helpModal) {
-                helpModal.classList.add('hidden');
-            }
-        });
-    }
-
-    // Handle tab switching
-    if (helpTabs) {
-        helpTabs.forEach(tab => {
-            tab.addEventListener('click', () => {
-                const targetContent = tab.getAttribute('data-tab');
-                
-                // Remove active state from all tabs and contents
-                helpTabs.forEach(t => t.classList.remove('border-blue-500', 'text-blue-600'));
-                helpContents.forEach(c => c.classList.add('hidden'));
-                
-                // Add active state to clicked tab
-                tab.classList.add('border-blue-500', 'text-blue-600');
-                
-                // Show corresponding content
-                const content = helpModal.querySelector(`#help-content-${targetContent}`);
-                if (content) {
-                    content.classList.remove('hidden');
-                }
-            });
-        });
-    }
-
-    // Keyboard navigation for help modal
-    if (helpModal) {
-        helpModal.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                helpModal.classList.add('hidden');
-            }
+        helpBtn.addEventListener('click', () => {
+            window.fallbackFAQ = window.fallbackFAQ || new window.FAQSystem();
+            window.fallbackFAQ.showFAQ();
         });
     }
 });
-
-// Background Sync Manager
-class BackgroundSyncManager {
-    constructor() {
-        this.isOnline = navigator.onLine;
-        this.syncQueue = new Map();
-        this.syncInProgress = false;
-        this.maxRetries = 3;
-        
-        this.initEventListeners();
-    }
-
-    initEventListeners() {
-        // Listen for online/offline events
-        window.addEventListener('online', () => {
-            console.log('🌐 Network back online - triggering background sync');
-            this.isOnline = true;
-            this.triggerBackgroundSync();
-        });
-
-        window.addEventListener('offline', () => {
-            console.log('📴 Network offline - queuing operations');
-            this.isOnline = false;
-        });
-    }
-
-    async queueSnapshot(imageData, settings = {}) {
-        try {
-            if (this.isOnline) {
-                // Process immediately if online
-                return await this.processSnapshotOnline(imageData, settings);
-            } else {
-                // Queue for later processing
-                await this.addToQueue('snapshots', {
-                    imageData,
-                    settings,
-                    type: 'snapshot'
-                });
-                console.log('📸 Snapshot queued for background sync');
-                return { queued: true, message: 'Snapshot will be processed when online' };
-            }
-        } catch (error) {
-            console.error('❌ Failed to queue snapshot:', error);
-            // Still queue it even if initial processing fails
-            await this.addToQueue('snapshots', {
-                imageData,
-                settings,
-                type: 'snapshot',
-                error: error.message
-            });
-            throw error;
-        }
-    }
-
-    async queueTimelineEvent(eventData) {
-        try {
-            if (this.isOnline) {
-                return await this.processTimelineEventOnline(eventData);
-            } else {
-                await this.addToQueue('timeline', {
-                    data: eventData,
-                    type: 'timeline'
-                });
-                console.log('📊 Timeline event queued for background sync');
-                return { queued: true };
-            }
-        } catch (error) {
-            console.error('❌ Failed to queue timeline event:', error);
-            await this.addToQueue('timeline', {
-                data: eventData,
-                type: 'timeline',
-                error: error.message
-            });
-            throw error;
-        }
-    }
-
-    async queuePreferenceChange(preferences) {
-        try {
-            if (this.isOnline) {
-                return await this.processPreferencesOnline(preferences);
-            } else {
-                await this.addToQueue('preferences', {
-                    data: preferences,
-                    type: 'preferences'
-                });
-                console.log('⚙️ Preferences queued for background sync');
-                return { queued: true };
-            }
-        } catch (error) {
-            console.error('❌ Failed to queue preference change:', error);
-            await this.addToQueue('preferences', {
-                data: preferences,
-                type: 'preferences',
-                error: error.message
-            });
-        }
-    }
-
-    async queueAlert(alertData, priority = 'safe') {
-        try {
-            if (this.isOnline && priority === 'danger') {
-                // Critical alerts should be processed immediately even if online
-                return await this.processAlertOnline(alertData, priority);
-            } else {
-                await this.addToQueue('alerts', {
-                    data: alertData,
-                    priority,
-                    type: 'alert'
-                });
-                console.log(`🚨 ${priority.toUpperCase()} alert queued for background sync`);
-                return { queued: true };
-            }
-        } catch (error) {
-            console.error('❌ Failed to queue alert:', error);
-            await this.addToQueue('alerts', {
-                data: alertData,
-                priority,
-                type: 'alert',
-                error: error.message
-            });
-        }
-    }
-
-    async addToQueue(storeName, data) {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-            // Send to service worker for IndexedDB storage
-            navigator.serviceWorker.controller.postMessage({
-                type: 'QUEUE_FOR_SYNC',
-                storeName,
-                data
-            });
-        } else {
-            // Fallback: store in localStorage temporarily
-            const queueKey = `spotkin-sync-queue-${storeName}`;
-            let queue = [];
-            try {
-                const stored = localStorage.getItem(queueKey);
-                queue = stored ? JSON.parse(stored) : [];
-            } catch (e) {
-                console.warn('Failed to parse sync queue from localStorage');
-            }
-            
-            queue.push({
-                ...data,
-                timestamp: Date.now(),
-                id: Date.now() + Math.random()
-            });
-            
-            // Keep queue manageable (max 50 items per type)
-            if (queue.length > 50) {
-                queue = queue.slice(-50);
-            }
-            
-            localStorage.setItem(queueKey, JSON.stringify(queue));
-        }
-    }
-
-    async triggerBackgroundSync() {
-        if (this.syncInProgress) {
-            console.log('🔄 Background sync already in progress');
-            return;
-        }
-
-        if (!('serviceWorker' in navigator)) {
-            console.warn('⚠️ Service Worker not supported - using fallback sync');
-            return this.fallbackSync();
-        }
-
-        try {
-            this.syncInProgress = true;
-            // .ready never resolves when no service worker is registered
-            if (!(await navigator.serviceWorker.getRegistration())) {
-                return await this.fallbackSync();
-            }
-            const registration = await navigator.serviceWorker.ready;
-            
-            if ('sync' in registration) {
-                // Register different sync events
-                await registration.sync.register('background-snapshot');
-                await registration.sync.register('background-timeline');
-                await registration.sync.register('background-preferences');
-                await registration.sync.register('background-alerts');
-                
-                console.log('✅ Background sync registered successfully');
-                this.showSyncStatus('Syncing queued data...', 'info');
-            } else {
-                console.warn('⚠️ Background Sync not supported - using fallback');
-                return this.fallbackSync();
-            }
-        } catch (error) {
-            console.error('❌ Failed to trigger background sync:', error);
-            this.fallbackSync();
-        } finally {
-            this.syncInProgress = false;
-        }
-    }
-
-    async fallbackSync() {
-        console.log('🔄 Running fallback sync...');
-        
-        const syncTypes = ['snapshots', 'timeline', 'preferences', 'alerts'];
-        
-        for (const type of syncTypes) {
-            try {
-                const queueKey = `spotkin-sync-queue-${type}`;
-                const stored = localStorage.getItem(queueKey);
-                
-                if (stored) {
-                    const queue = JSON.parse(stored);
-                    console.log(`📋 Processing ${queue.length} queued ${type}`);
-                    
-                    const processedItems = [];
-                    
-                    for (const item of queue) {
-                        try {
-                            await this.processFallbackItem(type, item);
-                            processedItems.push(item.id);
-                            console.log(`✅ Processed ${type} item ${item.id}`);
-                        } catch (error) {
-                            console.error(`❌ Failed to process ${type} item ${item.id}:`, error);
-                            
-                            // Implement retry logic
-                            item.retryCount = (item.retryCount || 0) + 1;
-                            if (item.retryCount >= this.maxRetries) {
-                                console.log(`🗑️ Max retries exceeded for ${type} item ${item.id}, removing`);
-                                processedItems.push(item.id);
-                            }
-                        }
-                    }
-                    
-                    // Remove processed items from queue
-                    if (processedItems.length > 0) {
-                        const updatedQueue = queue.filter(item => !processedItems.includes(item.id));
-                        if (updatedQueue.length === 0) {
-                            localStorage.removeItem(queueKey);
-                        } else {
-                            localStorage.setItem(queueKey, JSON.stringify(updatedQueue));
-                        }
-                    }
-                }
-            } catch (error) {
-                console.error(`❌ Fallback sync failed for ${type}:`, error);
-            }
-        }
-        
-        this.showSyncStatus('Sync completed', 'success');
-    }
-
-    async processFallbackItem(type, item) {
-        switch (type) {
-            case 'snapshots':
-                return await this.processSnapshotOnline(item.imageData, item.settings);
-            case 'timeline':
-                return await this.processTimelineEventOnline(item.data);
-            case 'preferences':
-                return await this.processPreferencesOnline(item.data);
-            case 'alerts':
-                return await this.processAlertOnline(item.data, item.priority);
-            default:
-                throw new Error(`Unknown sync type: ${type}`);
-        }
-    }
-
-    async processSnapshotOnline(imageData, settings) {
-        // Mock processing - in real app this would send to AI service
-        console.log('📸 Processing snapshot online');
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve({
-                    success: true,
-                    processed: true,
-                    timestamp: Date.now()
-                });
-            }, 1000);
-        });
-    }
-
-    async processTimelineEventOnline(eventData) {
-        console.log('📊 Processing timeline event online');
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve({ success: true, synced: true });
-            }, 500);
-        });
-    }
-
-    async processPreferencesOnline(preferences) {
-        console.log('⚙️ Syncing preferences online');
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve({ success: true, synced: true });
-            }, 300);
-        });
-    }
-
-    async processAlertOnline(alertData, priority) {
-        console.log(`🚨 Processing ${priority} alert online`);
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve({ success: true, delivered: true });
-            }, priority === 'danger' ? 100 : 500);
-        });
-    }
-
-    showSyncStatus(message, type = 'info') {
-        const statusEl = document.getElementById('sync-status');
-        if (statusEl) {
-            statusEl.textContent = message;
-            statusEl.className = `fixed bottom-20 left-4 p-2 rounded text-white text-sm transition-opacity ${
-                type === 'success' ? 'bg-green-600' : 
-                type === 'error' ? 'bg-red-600' : 'bg-blue-600'
-            }`;
-            
-            // Auto-hide after 3 seconds
-            setTimeout(() => {
-                statusEl.style.opacity = '0';
-                setTimeout(() => statusEl.remove(), 300);
-            }, 3000);
-        } else {
-            // Create status element if it doesn't exist
-            const status = document.createElement('div');
-            status.id = 'sync-status';
-            status.textContent = message;
-            status.className = `fixed bottom-20 left-4 p-2 rounded text-white text-sm transition-opacity ${
-                type === 'success' ? 'bg-green-600' : 
-                type === 'error' ? 'bg-red-600' : 'bg-blue-600'
-            }`;
-            document.body.appendChild(status);
-            
-            setTimeout(() => {
-                status.style.opacity = '0';
-                setTimeout(() => status.remove(), 300);
-            }, 3000);
-        }
-    }
-
-    getQueueStatus() {
-        const status = {};
-        const syncTypes = ['snapshots', 'timeline', 'preferences', 'alerts'];
-        
-        for (const type of syncTypes) {
-            try {
-                const queueKey = `spotkin-sync-queue-${type}`;
-                const stored = localStorage.getItem(queueKey);
-                const queue = stored ? JSON.parse(stored) : [];
-                status[type] = {
-                    count: queue.length,
-                    lastQueued: queue.length > 0 ? Math.max(...queue.map(item => item.timestamp)) : null
-                };
-            } catch (error) {
-                status[type] = { count: 0, error: error.message };
-            }
-        }
-        
-        return status;
-    }
-
-    async clearQueue(type = null) {
-        if (type) {
-            localStorage.removeItem(`spotkin-sync-queue-${type}`);
-            console.log(`🧹 Cleared ${type} sync queue`);
-        } else {
-            const syncTypes = ['snapshots', 'timeline', 'preferences', 'alerts'];
-            syncTypes.forEach(t => localStorage.removeItem(`spotkin-sync-queue-${t}`));
-            console.log('🧹 Cleared all sync queues');
-        }
-    }
-}
-
-// Initialize background sync
-let backgroundSyncManager;
-
-document.addEventListener('DOMContentLoaded', () => {
-    backgroundSyncManager = new BackgroundSyncManager();
-    window.backgroundSyncManager = backgroundSyncManager;
-    console.log('🔄 Background Sync Manager initialized');
-    
-    // Initialize background sync UI
-    initBackgroundSyncUI();
-});
-
-// Enhanced retryFailedOperations function with background sync integration
-function retryFailedOperations() {
-    console.log('🔄 Retrying failed operations via background sync...');
-    if (backgroundSyncManager) {
-        backgroundSyncManager.triggerBackgroundSync();
-    }
-}
-
-// Background Sync UI Management
-function initBackgroundSyncUI() {
-    console.log('🎨 Initializing Background Sync UI...');
-    
-    // Update sync status display periodically
-    updateSyncStatusDisplay();
-    setInterval(updateSyncStatusDisplay, 10000); // Update every 10 seconds
-    
-    // Manual sync button
-    const manualSyncBtn = document.getElementById('manual-sync-btn');
-    if (manualSyncBtn) {
-        manualSyncBtn.addEventListener('click', async () => {
-            try {
-                manualSyncBtn.disabled = true;
-                manualSyncBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Syncing...';
-                
-                if (backgroundSyncManager) {
-                    await backgroundSyncManager.triggerBackgroundSync();
-                    showSyncNotification('Manual sync completed successfully', 'success');
-                } else {
-                    throw new Error('Background sync manager not available');
-                }
-            } catch (error) {
-                console.error('❌ Manual sync failed:', error);
-                showSyncNotification('Manual sync failed: ' + error.message, 'error');
-            } finally {
-                manualSyncBtn.disabled = false;
-                manualSyncBtn.innerHTML = '<i class="fas fa-sync mr-2"></i>Sync Now';
-                updateSyncStatusDisplay();
-            }
-        });
-    }
-    
-    // View sync details button
-    const viewDetailsBtn = document.getElementById('view-sync-details-btn');
-    if (viewDetailsBtn) {
-        viewDetailsBtn.addEventListener('click', () => {
-            showSyncDetailsModal();
-        });
-    }
-    
-    // Clear sync queue button
-    const clearQueueBtn = document.getElementById('clear-sync-queue-btn');
-    if (clearQueueBtn) {
-        clearQueueBtn.addEventListener('click', () => {
-            showClearQueueConfirmation();
-        });
-    }
-    
-    // Sync preferences event listeners
-    const autoSyncEnabled = document.getElementById('auto-sync-enabled');
-    const wifiOnlySync = document.getElementById('wifi-only-sync');
-    const batterySaverSync = document.getElementById('battery-saver-sync');
-    
-    [autoSyncEnabled, wifiOnlySync, batterySaverSync].forEach(checkbox => {
-        if (checkbox) {
-            checkbox.addEventListener('change', saveSyncPreferences);
-        }
-    });
-    
-    // Load saved sync preferences
-    loadSyncPreferences();
-}
-
-async function updateSyncStatusDisplay() {
-    try {
-        const queueStatus = backgroundSyncManager ? backgroundSyncManager.getQueueStatus() : {};
-        
-        // Update queue counts
-        document.getElementById('queue-snapshots').textContent = queueStatus.snapshots?.count || 0;
-        document.getElementById('queue-timeline').textContent = queueStatus.timeline?.count || 0;
-        document.getElementById('queue-alerts').textContent = queueStatus.alerts?.count || 0;
-        document.getElementById('queue-preferences').textContent = queueStatus.preferences?.count || 0;
-        
-        // Update status indicator
-        const statusIndicator = document.getElementById('sync-status-indicator');
-        const totalQueued = Object.values(queueStatus).reduce((sum, status) => sum + (status.count || 0), 0);
-        
-        if (statusIndicator) {
-            if (totalQueued > 0) {
-                statusIndicator.innerHTML = `<i class="fas fa-clock mr-1"></i>${totalQueued} items queued`;
-                statusIndicator.className = 'text-sm font-medium text-orange-600';
-            } else if (!navigator.onLine) {
-                statusIndicator.innerHTML = '<i class="fas fa-wifi-slash mr-1"></i>Offline';
-                statusIndicator.className = 'text-sm font-medium text-red-600';
-            } else {
-                statusIndicator.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Up to date';
-                statusIndicator.className = 'text-sm font-medium text-green-600';
-            }
-        }
-    } catch (error) {
-        console.error('❌ Failed to update sync status display:', error);
-    }
-}
-
-function showSyncDetailsModal() {
-    const queueStatus = backgroundSyncManager ? backgroundSyncManager.getQueueStatus() : {};
-    
-    let detailsHTML = '<div class="space-y-4">';
-    
-    Object.entries(queueStatus).forEach(([type, status]) => {
-        const count = status.count || 0;
-        const lastQueued = status.lastQueued ? new Date(status.lastQueued).toLocaleString() : 'Never';
-        
-        detailsHTML += `
-            <div class="border rounded p-3">
-                <div class="flex justify-between items-center">
-                    <span class="font-medium capitalize">${type}</span>
-                    <span class="text-sm text-gray-600">${count} items</span>
-                </div>
-                <div class="text-xs text-gray-500 mt-1">Last queued: ${lastQueued}</div>
-            </div>
-        `;
-    });
-    
-    detailsHTML += '</div>';
-    
-    showCustomModal('Sync Queue Details', detailsHTML);
-}
-
-function showClearQueueConfirmation() {
-    const confirmHTML = `
-        <div class="text-center">
-            <p class="mb-4">Are you sure you want to clear all sync queues? This action cannot be undone.</p>
-            <div class="space-x-3">
-                <button id="confirm-clear-queue" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
-                    Clear All
-                </button>
-                <button id="cancel-clear-queue" class="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400">
-                    Cancel
-                </button>
-            </div>
-        </div>
-    `;
-    
-    showCustomModal('Clear Sync Queue', confirmHTML, () => {
-        // Setup button event listeners
-        document.getElementById('confirm-clear-queue')?.addEventListener('click', () => {
-            if (backgroundSyncManager) {
-                backgroundSyncManager.clearQueue();
-                updateSyncStatusDisplay();
-                showSyncNotification('Sync queue cleared successfully', 'success');
-            }
-            closeCustomModal();
-        });
-        
-        document.getElementById('cancel-clear-queue')?.addEventListener('click', () => {
-            closeCustomModal();
-        });
-    });
-}
-
-function showCustomModal(title, content, onShown = null) {
-    // Create modal HTML
-    const modalHTML = `
-        <div id="custom-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
-                <div class="flex justify-between items-center p-4 border-b">
-                    <h3 class="text-lg font-semibold">${title}</h3>
-                    <button id="close-custom-modal" class="text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
-                <div class="p-4">
-                    ${content}
-                </div>
-            </div>
-        </div>
-    `;
-    
-    // Remove existing modal
-    const existingModal = document.getElementById('custom-modal');
-    if (existingModal) {
-        existingModal.remove();
-    }
-    
-    // Add new modal to DOM
-    document.body.insertAdjacentHTML('beforeend', modalHTML);
-    
-    // Setup close handlers
-    const modal = document.getElementById('custom-modal');
-    const closeBtn = document.getElementById('close-custom-modal');
-    
-    const closeModal = () => {
-        if (modal) {
-            modal.remove();
-        }
-    };
-    
-    closeBtn?.addEventListener('click', closeModal);
-    modal?.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
-    });
-    
-    // Call onShown callback
-    if (onShown) {
-        onShown();
-    }
-}
-
-function closeCustomModal() {
-    const modal = document.getElementById('custom-modal');
-    if (modal) {
-        modal.remove();
-    }
-}
-
-function showSyncNotification(message, type = 'info') {
-    const notification = document.createElement('div');
-    notification.className = `fixed top-4 right-4 p-4 rounded-lg shadow-lg z-50 text-white transition-opacity ${
-        type === 'success' ? 'bg-green-600' : 
-        type === 'error' ? 'bg-red-600' : 'bg-blue-600'
-    }`;
-    notification.textContent = message;
-    
-    document.body.appendChild(notification);
-    
-    // Auto-remove after 3 seconds
-    setTimeout(() => {
-        notification.style.opacity = '0';
-        setTimeout(() => {
-            if (notification.parentNode) {
-                notification.parentNode.removeChild(notification);
-            }
-        }, 300);
-    }, 3000);
-}
-
-function saveSyncPreferences() {
-    const preferences = {
-        autoSyncEnabled: document.getElementById('auto-sync-enabled')?.checked ?? true,
-        wifiOnlySync: document.getElementById('wifi-only-sync')?.checked ?? false,
-        batterySaverSync: document.getElementById('battery-saver-sync')?.checked ?? false
-    };
-    
-    localStorage.setItem('spotkin-sync-preferences', JSON.stringify(preferences));
-    console.log('💾 Sync preferences saved:', preferences);
-}
-
-function loadSyncPreferences() {
-    try {
-        const stored = localStorage.getItem('spotkin-sync-preferences');
-        if (stored) {
-            const preferences = JSON.parse(stored);
-            
-            const autoSyncEnabled = document.getElementById('auto-sync-enabled');
-            const wifiOnlySync = document.getElementById('wifi-only-sync');
-            const batterySaverSync = document.getElementById('battery-saver-sync');
-            
-            if (autoSyncEnabled) autoSyncEnabled.checked = preferences.autoSyncEnabled ?? true;
-            if (wifiOnlySync) wifiOnlySync.checked = preferences.wifiOnlySync ?? false;
-            if (batterySaverSync) batterySaverSync.checked = preferences.batterySaverSync ?? false;
-            
-            console.log('📖 Sync preferences loaded:', preferences);
-        }
-    } catch (error) {
-        console.error('❌ Failed to load sync preferences:', error);
-    }
-}
-
-// ===== AI-POWERED DAILY SUMMARY SYSTEM =====
-
-class DailySummaryManager {
-    constructor() {
-        this.summaryCache = new Map(); // Cache summaries by date
-        this.isGenerating = false;
-    }
-
-    // Aggregate daily monitoring data for AI analysis
-    aggregateDailyData(targetDate = new Date()) {
-        const startOfDay = new Date(targetDate);
-        startOfDay.setHours(0, 0, 0, 0);
-        
-        const endOfDay = new Date(targetDate);
-        endOfDay.setHours(23, 59, 59, 999);
-        
-        // Get history data from global scope or storage
-        let currentHistoryData = [];
-        try {
-            const savedHistory = localStorage.getItem('monitoring-history');
-            if (savedHistory) {
-                currentHistoryData = JSON.parse(savedHistory);
-            } else if (typeof historyData !== 'undefined') {
-                currentHistoryData = historyData;
-            }
-        } catch (error) {
-            console.warn('Failed to get history data for daily summary:', error);
-            currentHistoryData = [];
-        }
-        
-        // Filter events for the target date
-        const todaysEvents = currentHistoryData.filter(entry => {
-            const entryTime = new Date(entry.timestamp);
-            return entryTime >= startOfDay && entryTime <= endOfDay;
-        });
-
-        if (todaysEvents.length === 0) {
-            return {
-                totalEvents: 0,
-                alertCounts: { safe: 0, warning: 0, danger: 0 },
-                activityPeriods: [],
-                mostCommonStates: [],
-                keyEvents: [],
-                timeSpan: { start: startOfDay, end: endOfDay },
-                hasData: false
-            };
-        }
-
-        // Calculate alert distribution
-        const alertCounts = {
-            safe: todaysEvents.filter(e => e.alert.type === 'safe').length,
-            warning: todaysEvents.filter(e => e.alert.type === 'warning').length,
-            danger: todaysEvents.filter(e => e.alert.type === 'danger').length
-        };
-
-        // Extract activity periods based on temporal analysis
-        const activityPeriods = this.extractActivityPeriods(todaysEvents);
-        
-        // Find most common states
-        const mostCommonStates = this.extractCommonStates(todaysEvents);
-        
-        // Identify key events (high severity, unusual states, etc.)
-        const keyEvents = this.extractKeyEvents(todaysEvents);
-
-        return {
-            totalEvents: todaysEvents.length,
-            alertCounts,
-            activityPeriods,
-            mostCommonStates,
-            keyEvents,
-            timeSpan: { start: startOfDay, end: endOfDay },
-            hasData: true
-        };
-    }
-
-    // Extract activity periods from temporal analysis data
-    extractActivityPeriods(events) {
-        const periods = [];
-        let currentPeriod = null;
-
-        events.forEach(event => {
-            if (event.temporalAnalysis && event.temporalAnalysis.hasMovement) {
-                if (!currentPeriod || 
-                    new Date(event.timestamp) - new Date(currentPeriod.end) > 30 * 60 * 1000) { // 30 min gap
-                    // Start new period
-                    currentPeriod = {
-                        start: event.timestamp,
-                        end: event.timestamp,
-                        movementLevel: event.temporalAnalysis.movementLevel,
-                        eventCount: 1
-                    };
-                    periods.push(currentPeriod);
-                } else {
-                    // Extend current period
-                    currentPeriod.end = event.timestamp;
-                    currentPeriod.eventCount++;
-                    currentPeriod.movementLevel = this.getHigherMovementLevel(
-                        currentPeriod.movementLevel, 
-                        event.temporalAnalysis.movementLevel
-                    );
-                }
-            }
-        });
-
-        return periods;
-    }
-
-    // Extract most common states from detected objects
-    extractCommonStates(events) {
-        const stateCount = {};
-        
-        events.forEach(event => {
-            if (event.objects && event.objects.length > 0) {
-                event.objects.forEach(obj => {
-                    const state = obj.state || 'unspecified';
-                    stateCount[state] = (stateCount[state] || 0) + 1;
-                });
-            }
-        });
-
-        return Object.entries(stateCount)
-            .sort(([,a], [,b]) => b - a)
-            .slice(0, 5) // Top 5 most common states
-            .map(([state, count]) => ({ state, count }));
-    }
-
-    // Extract key/notable events from the day
-    extractKeyEvents(events) {
-        return events
-            .filter(event => {
-                // Include danger alerts, unusual states, or high-confidence detections
-                return event.alert.type === 'danger' ||
-                       event.alert.type === 'warning' ||
-                       (event.objects && event.objects.some(obj => 
-                           obj.state.toLowerCase().includes('crying') ||
-                           obj.state.toLowerCase().includes('distressed') ||
-                           obj.state.toLowerCase().includes('climbing')
-                       ));
-            })
-            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-            .slice(0, 10); // Top 10 key events
-    }
-
-    // Helper to determine higher movement level
-    getHigherMovementLevel(level1, level2) {
-        const levels = { low: 1, medium: 2, high: 3 };
-        const higher = Math.max(levels[level1] || 1, levels[level2] || 1);
-        return Object.keys(levels).find(key => levels[key] === higher) || 'low';
-    }
-
-    // Create AI prompt for generating daily summary
-    createDailySummaryPrompt(dailyData) {
-        const date = dailyData.timeSpan.start.toLocaleDateString();
-        
-        if (!dailyData.hasData) {
-            return `Generate a brief, caring message for a monitoring app user for ${date} when no monitoring data was recorded. 
-
-Please create a warm, supportive message that:
-1. Acknowledges there was no monitoring activity today
-2. Suggests this might mean a peaceful day
-3. Encourages continued use when needed
-4. Uses a caring, positive tone
-
-Format as JSON: {"summary": "brief message", "highlights": [], "insights": ["gentle encouragement"], "mood": "positive"}`;
-        }
-
-        const keyEventsDesc = dailyData.keyEvents.length > 0 
-            ? dailyData.keyEvents.map(e => `${new Date(e.timestamp).toLocaleTimeString()}: ${e.scene}`).join('; ')
-            : 'No significant events';
-
-        return `Generate a caring, insightful daily monitoring summary for ${date} based on this data:
-
-**Monitoring Overview:**
-- Total monitoring events: ${dailyData.totalEvents}
-- Safety status: ${dailyData.alertCounts.safe} safe periods, ${dailyData.alertCounts.warning} minor concerns, ${dailyData.alertCounts.danger} alerts
-
-**Activity Patterns:**
-- Active periods: ${dailyData.activityPeriods.length} periods of movement detected
-- Most observed states: ${dailyData.mostCommonStates.map(s => `${s.state} (${s.count}x)`).join(', ')}
-
-**Notable Events:** ${keyEventsDesc}
-
-Please create a warm, informative summary that:
-1. Highlights the day's key patterns and milestones in a caring tone
-2. Notes any concerns or improvements with gentle guidance
-3. Celebrates positive moments and peaceful periods  
-4. Provides helpful insights for parents/caregivers
-5. Uses supportive, encouraging language
-6. Keeps the tone professional but warm
-
-Format as JSON: {
-    "summary": "main narrative summary (2-3 sentences)",
-    "highlights": ["positive moments", "peaceful periods", "milestones"],
-    "insights": ["helpful patterns observed", "gentle recommendations"], 
-    "mood": "positive/neutral/concerned"
-}`;
-    }
-
-    // Generate daily summary using Puter.js AI
-    async generateDailySummary(targetDate = new Date()) {
-        const dateKey = targetDate.toISOString().split('T')[0];
-        
-        // Check cache first
-        if (this.summaryCache.has(dateKey)) {
-            console.log('📋 Using cached daily summary for', dateKey);
-            return this.summaryCache.get(dateKey);
-        }
-
-        if (this.isGenerating) {
-            throw new Error('Summary generation already in progress');
-        }
-
-        this.isGenerating = true;
-
-        try {
-            console.log('🤖 Generating daily summary for', dateKey);
-            
-            const dailyData = this.aggregateDailyData(targetDate);
-            const prompt = this.createDailySummaryPrompt(dailyData);
-            
-            // Ensure Puter.js is loaded before generating summary
-            const puterLoaded = await ensurePuterLoaded();
-            if (!puterLoaded || typeof puter === 'undefined' || !puter.ai || !puter.ai.chat) {
-                console.warn('Puter.js AI not available, generating fallback summary');
-                return this.generateFallbackSummary(dailyData, targetDate);
-            }
-
-            const response = await puter.ai.chat(prompt, null, false, {
-                max_tokens: 600,
-                temperature: 0.7
-            });
-            
-            console.log('🤖 Raw AI summary response:', response);
-            
-            let summary;
-            try {
-                // Parse AI response (handle both string and object responses)
-                summary = typeof response === 'string' ? JSON.parse(response) : response;
-            } catch (parseError) {
-                console.warn('Failed to parse AI response, generating fallback:', parseError);
-                return this.generateFallbackSummary(dailyData, targetDate);
-            }
-
-            // Validate and enrich the summary
-            const enrichedSummary = {
-                ...summary,
-                date: dateKey,
-                dataStats: {
-                    totalEvents: dailyData.totalEvents,
-                    alertCounts: dailyData.alertCounts,
-                    hasData: dailyData.hasData
-                },
-                generatedAt: new Date().toISOString()
-            };
-
-            // Cache the result
-            this.summaryCache.set(dateKey, enrichedSummary);
-            
-            console.log('✅ Generated daily summary for', dateKey, enrichedSummary);
-            return enrichedSummary;
-
-        } catch (error) {
-            console.error('❌ Failed to generate daily summary:', error);
-            const dailyData = this.aggregateDailyData(targetDate);
-            return this.generateFallbackSummary(dailyData, targetDate);
-        } finally {
-            this.isGenerating = false;
-        }
-    }
-
-    // Fallback summary when AI is unavailable
-    generateFallbackSummary(dailyData, targetDate) {
-        const dateKey = targetDate.toISOString().split('T')[0];
-        
-        if (!dailyData.hasData) {
-            return {
-                summary: "No monitoring activity was recorded today. This might indicate a peaceful, quiet day.",
-                highlights: ["Peaceful day with no monitoring needed"],
-                insights: ["Consider monitoring during active periods for better insights"],
-                mood: "positive",
-                date: dateKey,
-                dataStats: dailyData,
-                generatedAt: new Date().toISOString(),
-                fallback: true
-            };
-        }
-
-        const totalAlerts = dailyData.alertCounts.warning + dailyData.alertCounts.danger;
-        const safetyRate = dailyData.alertCounts.safe / dailyData.totalEvents * 100;
-        
-        let mood = "positive";
-        let summary = `Today had ${dailyData.totalEvents} monitoring checks with ${dailyData.alertCounts.safe} safe periods.`;
-        
-        if (totalAlerts > dailyData.totalEvents * 0.3) {
-            mood = "concerned";
-            summary += " Several alerts were detected - please review the timeline for details.";
-        } else if (totalAlerts > 0) {
-            mood = "neutral";
-            summary += ` ${totalAlerts} minor concerns were noted but overall activity was normal.`;
-        } else {
-            summary += " All monitoring periods showed safe, normal activity.";
-        }
-
-        return {
-            summary,
-            highlights: safetyRate > 80 ? ["High safety rate", "Normal activity patterns"] : ["Some concerns noted"],
-            insights: [
-                `${Math.round(safetyRate)}% of monitoring periods were safe`,
-                dailyData.activityPeriods.length > 0 ? 
-                    `${dailyData.activityPeriods.length} active periods detected` : 
-                    "Mostly quiet day with minimal movement"
-            ],
-            mood,
-            date: dateKey,
-            dataStats: dailyData,
-            generatedAt: new Date().toISOString(),
-            fallback: true
-        };
-    }
-
-    // Clear old cached summaries (keep last 30 days)
-    cleanCache() {
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        const cutoffKey = thirtyDaysAgo.toISOString().split('T')[0];
-        
-        for (const [dateKey] of this.summaryCache) {
-            if (dateKey < cutoffKey) {
-                this.summaryCache.delete(dateKey);
-            }
-        }
-    }
-
-    // Get summary for display (generates if needed)
-    async getSummaryForDate(targetDate = new Date()) {
-        try {
-            return await this.generateDailySummary(targetDate);
-        } catch (error) {
-            console.error('Failed to get summary for date:', error);
-            const dailyData = this.aggregateDailyData(targetDate);
-            return this.generateFallbackSummary(dailyData, targetDate);
-        }
-    }
-}
-
-// Performance optimization: Daily Summary will be loaded dynamically when needed
-let dailySummaryManager = null;
-
-// Daily Summary UI Functions
-function createDailySummaryCard(summary) {
-    const moodColors = {
-        positive: 'border-green-200 bg-green-50',
-        neutral: 'border-yellow-200 bg-yellow-50', 
-        concerned: 'border-red-200 bg-red-50'
-    };
-
-    const moodIcons = {
-        positive: '😊',
-        neutral: '😐',
-        concerned: '😟'
-    };
-
-    const cardColor = moodColors[summary.mood] || moodColors.neutral;
-    const moodIcon = moodIcons[summary.mood] || moodIcons.neutral;
-
-    return `
-        <div class="daily-summary-card border-2 rounded-lg p-6 mb-6 ${cardColor}">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-gray-800 flex items-center">
-                    <i class="fas fa-calendar-day mr-2"></i>
-                    Daily Summary - ${new Date(summary.date).toLocaleDateString()}
-                    <span class="ml-2 text-2xl">${moodIcon}</span>
-                </h3>
-                ${summary.fallback ? '<span class="text-xs bg-gray-200 px-2 py-1 rounded">Offline Mode</span>' : '<span class="text-xs bg-blue-200 px-2 py-1 rounded">AI Generated</span>'}
-            </div>
-            
-            <div class="mb-4">
-                <p class="text-gray-700 leading-relaxed">${escapeHtml(summary.summary)}</p>
-            </div>
-
-            ${summary.highlights && summary.highlights.length > 0 ? `
-                <div class="mb-4">
-                    <h4 class="font-medium text-gray-800 mb-2 flex items-center">
-                        <i class="fas fa-star mr-2 text-yellow-500"></i>
-                        Highlights
-                    </h4>
-                    <ul class="list-disc list-inside text-gray-600 space-y-1">
-                        ${summary.highlights.map(highlight => `<li>${escapeHtml(highlight)}</li>`).join('')}
-                    </ul>
-                </div>
-            ` : ''}
-
-            ${summary.insights && summary.insights.length > 0 ? `
-                <div class="mb-4">
-                    <h4 class="font-medium text-gray-800 mb-2 flex items-center">
-                        <i class="fas fa-lightbulb mr-2 text-blue-500"></i>
-                        Insights
-                    </h4>
-                    <ul class="list-disc list-inside text-gray-600 space-y-1">
-                        ${summary.insights.map(insight => `<li>${escapeHtml(insight)}</li>`).join('')}
-                    </ul>
-                </div>
-            ` : ''}
-
-            ${summary.dataStats && summary.dataStats.hasData ? `
-                <div class="mt-4 pt-4 border-t border-gray-200">
-                    <div class="grid grid-cols-3 gap-4 text-sm text-gray-600">
-                        <div class="text-center">
-                            <div class="font-medium text-gray-800">${summary.dataStats.totalEvents}</div>
-                            <div>Total Checks</div>
-                        </div>
-                        <div class="text-center">
-                            <div class="font-medium text-green-600">${summary.dataStats.alertCounts.safe}</div>
-                            <div>Safe Periods</div>
-                        </div>
-                        <div class="text-center">
-                            <div class="font-medium ${summary.dataStats.alertCounts.danger > 0 ? 'text-red-600' : 'text-gray-600'}">${summary.dataStats.alertCounts.warning + summary.dataStats.alertCounts.danger}</div>
-                            <div>Alerts</div>
-                        </div>
-                    </div>
-                </div>
-            ` : ''}
-
-            <div class="mt-3 text-xs text-gray-500 text-right">
-                Generated: ${new Date(summary.generatedAt).toLocaleString()}
-            </div>
-        </div>
-    `;
-}
-
-async function showDailySummary(targetDate = new Date()) {
-    const loadingHtml = `
-        <div class="daily-summary-loading border-2 border-blue-200 bg-blue-50 rounded-lg p-6 mb-6">
-            <div class="flex items-center justify-center">
-                <i class="fas fa-spinner fa-spin mr-3 text-blue-600"></i>
-                <span class="text-blue-800">Generating your daily summary...</span>
-            </div>
-        </div>
-    `;
-
-    // Show loading state
-    let summaryContainer = document.getElementById('daily-summary-container');
-    if (!summaryContainer) {
-        summaryContainer = document.createElement('div');
-        summaryContainer.id = 'daily-summary-container';
-        
-        // Insert after camera section but before analysis results
-        const cameraSection = document.querySelector('.camera-section') || document.querySelector('main > div');
-        if (cameraSection && cameraSection.nextSibling) {
-            cameraSection.parentNode.insertBefore(summaryContainer, cameraSection.nextSibling);
-        } else {
-            document.querySelector('main').prepend(summaryContainer);
-        }
-    }
-
-    summaryContainer.innerHTML = loadingHtml;
-
-    try {
-        // Load Daily Summary module dynamically
-        if (!dailySummaryManager) {
-            dailySummaryManager = await loadDailySummary();
-        }
-        
-        const summary = await dailySummaryManager.generateDailySummary(targetDate);
-        summaryContainer.innerHTML = createDailySummaryCard(summary);
-        
-        console.log('📊 Daily summary displayed successfully');
-    } catch (error) {
-        console.error('❌ Failed to display daily summary:', error);
-        summaryContainer.innerHTML = `
-            <div class="daily-summary-error border-2 border-red-200 bg-red-50 rounded-lg p-6 mb-6">
-                <div class="flex items-center">
-                    <i class="fas fa-exclamation-triangle mr-3 text-red-600"></i>
-                    <div>
-                        <h4 class="font-medium text-red-800">Unable to Generate Daily Summary</h4>
-                        <p class="text-red-700 text-sm mt-1">Please try again or check your connection.</p>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-}
-
-
-// Performance optimization: Load Daily Summary module dynamically
-async function loadDailySummary() {
-    try {
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            return await window.moduleLoader.loadDailySummaryModule();
-        } else {
-            console.log('Using optimized fallback daily summary');
-            const fallback = createFallbackDailySummary();
-            if (!fallback) {
-                throw new Error('Failed to create fallback daily summary');
-            }
-            return fallback;
-        }
-    } catch (error) {
-        console.error('Failed to load Daily Summary module:', error);
-        console.log('Creating emergency fallback daily summary...');
-        try {
-            return createFallbackDailySummary();
-        } catch (fallbackError) {
-            console.error('Even fallback creation failed:', fallbackError);
-            // Return absolute minimal fallback
-            return {
-                generateDailySummary: async () => ({ summary: 'Unavailable', fallback: true }),
-                aggregateDailyData: () => ({ hasData: false, totalEvents: 0 }),
-                clearCache: () => {},
-                getCachedSummary: () => null
-            };
-        }
-    }
-}
-
-// Fallback Daily Summary implementation when module loading fails
-function createFallbackDailySummary() {
-    return {
-        generateDailySummary: async (targetDate = new Date()) => {
-            return {
-                summary: 'Daily summary temporarily unavailable. Core monitoring functionality continues to work normally.',
-                highlights: ['System operational'],
-                insights: ['All core features available'],
-                mood: 'neutral',
-                fallback: true,
-                date: targetDate.toISOString().split('T')[0]
-            };
-        },
-        aggregateDailyData: (targetDate = new Date()) => {
-            // Simple fallback - check if there's any history data for today
-            if (typeof historyData !== 'undefined' && historyData && historyData.length > 0) {
-                const today = targetDate.toISOString().split('T')[0];
-                const todayEvents = historyData.filter(entry => {
-                    return entry.timestamp && entry.timestamp.startsWith(today);
-                });
-                return {
-                    hasData: todayEvents.length > 0,
-                    totalEvents: todayEvents.length
-                };
-            }
-            return { hasData: false, totalEvents: 0 };
-        },
-        getCachedSummary: () => null,
-        clearCache: () => {}
-    };
-}
-
-// Auto-generate daily summary when app loads (if there's data from today)
-async function initializeDailySummary() {
-    try {
-        // Load Daily Summary module dynamically
-        if (!dailySummaryManager) {
-            dailySummaryManager = await loadDailySummary();
-        }
-        
-        // Clean old cached summaries periodically
-        if (dailySummaryManager && typeof dailySummaryManager.clearCache === 'function') {
-            try {
-                dailySummaryManager.clearCache();
-            } catch (clearCacheError) {
-                console.warn('Failed to clear daily summary cache:', clearCacheError);
-            }
-        }
-        
-        // Check if there's data from today to show summary
-        const today = new Date();
-        const todayData = dailySummaryManager.aggregateDailyData ? 
-            dailySummaryManager.aggregateDailyData(today) : 
-            { hasData: false, totalEvents: 0 };
-    
-        if (todayData.hasData && todayData.totalEvents > 3) {
-            console.log('📊 Auto-generating daily summary - sufficient data available');
-            setTimeout(() => {
-                showDailySummary(today);
-            }, 2000); // Delay to let other components load first
-        } else {
-            console.log('📊 No daily summary generated - insufficient data for today');
-        }
-    } catch (error) {
-        console.error('❌ Failed to initialize daily summary:', error);
-        console.error('Daily summary initialization error details:', {
-            message: error?.message || 'Unknown error',
-            stack: error?.stack || 'No stack trace',
-            dailySummaryManagerExists: !!dailySummaryManager,
-            errorType: typeof error
-        });
-    }
-}
-
-// Initialize onboarding system for new users - MANUAL ONLY (no auto-trigger)
-async function initializeOnboardingSystem() {
-    try {
-        console.log('🎓 Initializing onboarding system for manual use...');
-        
-        // Try to load onboarding module
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            const onboardingSystem = await window.moduleLoader.loadOnboardingModule();
-            if (onboardingSystem) {
-                window.onboardingSystem = onboardingSystem;
-                console.log('✅ Onboarding system initialized successfully');
-            }
-        } else {
-            // Fallback: Create a simple onboarding system (manual only)
-            console.log('🎓 Using fallback onboarding system (manual trigger only)');
-            createManualOnboarding();
-        }
-    } catch (error) {
-        console.error('❌ Failed to initialize onboarding system:', error);
-        createManualOnboarding();
-    }
-}
-
-// Manual onboarding system - only triggered by setup buttons
-function createManualOnboarding() {
-    // Mark as ready for manual use - DO NOT auto-trigger
-    localStorage.setItem('spotkin_onboarding_ready', 'true');
-    
-    console.log('🎓 Onboarding ready for manual trigger via Setup button');
-}
-
-// Manual welcome message - only for setup button clicks
-function showManualWelcomeMessage() {
-    // Remove any existing welcome message first
-    const existingMsg = document.getElementById('welcome-message');
-    if (existingMsg) {
-        existingMsg.remove();
-    }
-    
-    const welcomeMsg = document.createElement('div');
-    welcomeMsg.id = 'welcome-message';
-    welcomeMsg.className = 'fixed top-4 left-4 right-4 bg-gradient-to-r from-indigo-500 to-purple-500 text-white p-4 rounded-lg shadow-lg z-50 animate-slide-down welcome-message';
-    welcomeMsg.innerHTML = `
-        <div class="flex items-center justify-between">
-            <div class="flex items-center">
-                <i class="fas fa-magic mr-3 text-xl"></i>
-                <div>
-                    <h4 class="font-semibold">Welcome to SpotKin Setup!</h4>
-                    <p class="text-sm opacity-90">Let's configure your AI-powered monitoring system. Click "Take Snapshot" to get started after setup.</p>
-                </div>
-            </div>
-            <button id="welcome-dismiss" class="text-white hover:text-gray-200 ml-4 transition-colors">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-    `;
-    
-    document.body.appendChild(welcomeMsg);
-    
-    // Add dismiss event listener
-    const dismissBtn = document.getElementById('welcome-dismiss');
-    if (dismissBtn) {
-        dismissBtn.addEventListener('click', () => {
-            welcomeMsg.remove();
-            console.log('🎓 Setup welcome message dismissed by user');
-        });
-    }
-    
-    // Auto-remove after 10 seconds (shorter for manual trigger)
-    setTimeout(() => {
-        if (welcomeMsg.parentNode) {
-            welcomeMsg.remove();
-            console.log('🎓 Setup welcome message auto-dismissed');
-        }
-    }, 10000);
-}
-
-
-// Initialize contextual help system
-async function initializeContextualHelp() {
-    try {
-        console.log('💡 Initializing contextual help system...');
-        
-        // Try to load contextual help module
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            const contextualHelp = await window.moduleLoader.loadContextualHelpModule();
-            if (contextualHelp) {
-                window.contextualHelp = contextualHelp;
-                console.log('✅ Contextual help system initialized successfully');
-            }
-        } else {
-            // Fallback: Create basic tooltip system
-            console.log('💡 Using fallback contextual help system');
-            createFallbackTooltips();
-        }
-    } catch (error) {
-        console.error('❌ Failed to initialize contextual help system:', error);
-        createFallbackTooltips();
-    }
-}
 
 // Initialize preference migration system
 async function initializePreferenceMigration() {
     try {
         console.log('🔄 Initializing preference migration system...');
         
-        // Try to load migration module
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            const migrationSystem = await window.moduleLoader.loadPreferenceMigrationModule();
-            if (migrationSystem) {
-                window.migrationSystem = migrationSystem;
-                
-                // Perform migration if needed
-                const result = await migrationSystem.performMigration();
-                if (result.success && result.migrated) {
-                    console.log('✅ User preferences migrated successfully from', result.fromVersion, 'to', result.toVersion);
-                    
-                    // Show migration success message to user
-                    showMigrationSuccessMessage(result);
-                }
-                
-                return migrationSystem;
+        // Fallback: Try to create migration system directly if class is available
+        if (window.PreferenceMigrationSystem) {
+            console.log('🔄 Using fallback preference migration system');
+            window.fallbackMigration = new window.PreferenceMigrationSystem();
+            
+            // Perform migration
+            const result = await window.fallbackMigration.performMigration();
+            if (result.success && result.migrated) {
+                console.log('✅ User preferences migrated successfully (fallback)');
+                showMigrationSuccessMessage(result);
             }
+            
+            return window.fallbackMigration;
         } else {
-            // Fallback: Try to create migration system directly if class is available
-            if (window.PreferenceMigrationSystem) {
-                console.log('🔄 Using fallback preference migration system');
-                window.fallbackMigration = new window.PreferenceMigrationSystem();
-                
-                // Perform migration
-                const result = await window.fallbackMigration.performMigration();
-                if (result.success && result.migrated) {
-                    console.log('✅ User preferences migrated successfully (fallback)');
-                    showMigrationSuccessMessage(result);
-                }
-                
-                return window.fallbackMigration;
-            } else {
-                console.log('🔄 Migration system not available - using basic version update');
-                // Basic version update
-                const currentVersion = localStorage.getItem('spotkin_app_version');
-                if (!currentVersion || currentVersion !== '4.0.0') {
-                    localStorage.setItem('spotkin_app_version', '4.0.0');
-                    console.log('✅ App version updated to 4.0.0');
-                }
+            console.log('🔄 Migration system not available - using basic version update');
+            // Basic version update
+            const currentVersion = localStorage.getItem('spotkin_app_version');
+            if (!currentVersion || currentVersion !== '4.0.0') {
+                localStorage.setItem('spotkin_app_version', '4.0.0');
+                console.log('✅ App version updated to 4.0.0');
             }
         }
     } catch (error) {
@@ -6460,38 +4835,21 @@ async function initializeFeedbackSystem() {
     try {
         console.log('💬 Initializing feedback collection system...');
         
-        // Try to load feedback module
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            const feedbackSystem = await window.moduleLoader.loadFeedbackModule();
-            if (feedbackSystem) {
-                window.feedbackSystem = feedbackSystem;
-                
-                // Create feedback button after user has used app for a bit
-                if (feedbackSystem.isEnabled) {
-                    setTimeout(() => {
-                        feedbackSystem.createFeedbackButton();
-                    }, 15000); // 15 seconds delay
-                }
-                
-                console.log('✅ Feedback collection system initialized successfully');
+        // Fallback: Try to create feedback system directly if class is available
+        if (window.FeedbackCollectionSystem) {
+            console.log('💬 Using fallback feedback collection system');
+            window.fallbackFeedback = new window.FeedbackCollectionSystem();
+            
+            // Create feedback button if enabled
+            if (window.fallbackFeedback.isEnabled) {
+                setTimeout(() => {
+                    window.fallbackFeedback.createFeedbackButton();
+                }, 15000);
             }
+            
+            console.log('✅ Fallback feedback collection system initialized successfully');
         } else {
-            // Fallback: Try to create feedback system directly if class is available
-            if (window.FeedbackCollectionSystem) {
-                console.log('💬 Using fallback feedback collection system');
-                window.fallbackFeedback = new window.FeedbackCollectionSystem();
-                
-                // Create feedback button if enabled
-                if (window.fallbackFeedback.isEnabled) {
-                    setTimeout(() => {
-                        window.fallbackFeedback.createFeedbackButton();
-                    }, 15000);
-                }
-                
-                console.log('✅ Fallback feedback collection system initialized successfully');
-            } else {
-                console.log('💬 Feedback collection system not available');
-            }
+            console.log('💬 Feedback collection system not available');
         }
     } catch (error) {
         console.error('❌ Failed to initialize feedback collection system:', error);
@@ -6503,22 +4861,13 @@ async function initializeFAQSystem() {
     try {
         console.log('❓ Initializing FAQ system...');
         
-        // Try to load FAQ module
-        if (window.moduleLoader && false) { // Temporarily disabled for compatibility
-            const faqSystem = await window.moduleLoader.loadFAQModule();
-            if (faqSystem) {
-                window.faqSystem = faqSystem;
-                console.log('✅ FAQ system initialized successfully');
-            }
+        // Fallback: Try to create FAQ system directly if class is available
+        if (window.FAQSystem) {
+            console.log('❓ Using fallback FAQ system');
+            window.fallbackFAQ = new window.FAQSystem();
+            console.log('✅ Fallback FAQ system initialized successfully');
         } else {
-            // Fallback: Try to create FAQ system directly if class is available
-            if (window.FAQSystem) {
-                console.log('❓ Using fallback FAQ system');
-                window.fallbackFAQ = new window.FAQSystem();
-                console.log('✅ Fallback FAQ system initialized successfully');
-            } else {
-                console.log('❓ FAQ system not available - using basic help only');
-            }
+            console.log('❓ FAQ system not available - using basic help only');
         }
     } catch (error) {
         console.error('❌ Failed to initialize FAQ system:', error);
@@ -6581,19 +4930,14 @@ function toggleHelpMode() {
         console.warn('Could not save help mode preference:', error);
     }
     
-    if (window.contextualHelp && window.contextualHelp.toggleHelpMode) {
-        window.contextualHelp.toggleHelpMode();
-    } else {
-        // Fallback help toggle
-        const elements = document.querySelectorAll('.tooltip');
-        elements.forEach(el => {
-            if (newState) {
-                el.classList.add('help-interactive');
-            } else {
-                el.classList.remove('help-interactive');
-            }
-        });
-    }
+    const elements = document.querySelectorAll('.tooltip');
+    elements.forEach(el => {
+        if (newState) {
+            el.classList.add('help-interactive');
+        } else {
+            el.classList.remove('help-interactive');
+        }
+    });
     
     console.log(`💡 Help mode ${newState ? 'enabled' : 'disabled'}`);
 }
@@ -6604,15 +4948,10 @@ window.toggleHelpMode = toggleHelpMode;
 // Expose PWA functions globally for testing
 window.initPWACapabilities = initPWACapabilities;
 window.handlePWAError = handlePWAError;
-window.saveToLocalStorageWithSync = saveToLocalStorageWithSync;
 window.requestNotificationPermission = requestNotificationPermission;
 window.sendCriticalNotification = sendCriticalNotification;
 window.testNotification = testNotification;
 window.showSetupWizard = showSetupWizard;
 window.SetupWizard = SetupWizard;
-window.BackgroundSyncManager = BackgroundSyncManager;
-window.DailySummaryManager = DailySummaryManager;
-window.dailySummaryManager = dailySummaryManager;
-window.showDailySummary = showDailySummary;
 
 // Test functions are now exposed globally above

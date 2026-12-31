@@ -1,3 +1,6 @@
+// The FAQ instance the Help button uses
+const faqOf = (win) => (win.fallbackFAQ = win.fallbackFAQ || new win.FAQSystem());
+
 describe('FAQ System Tests', () => {
     beforeEach(() => {
         // Clear FAQ state
@@ -20,11 +23,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ System Initialization', () => {
         it('should load FAQ system module successfully', () => {
             cy.window().then((win) => {
-                // Check that module loader exists
-                expect(win.moduleLoader).to.exist;
-                
-                // Load FAQ module
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 // FAQ system should be loaded
                 expect(faqSystem).to.not.be.null;
@@ -35,7 +34,7 @@ describe('FAQ System Tests', () => {
 
         it('should build search index correctly', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 // Search index should be built
                 expect(faqSystem.searchIndex).to.exist;
@@ -45,7 +44,7 @@ describe('FAQ System Tests', () => {
 
         it('should have comprehensive FAQ categories', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const categories = Object.keys(faqSystem.faqData.categories);
                 
@@ -69,7 +68,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Interface Creation', () => {
         it('should create FAQ interface when showFAQ is called', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -83,7 +82,7 @@ describe('FAQ System Tests', () => {
 
         it('should show overview by default', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -95,7 +94,7 @@ describe('FAQ System Tests', () => {
 
         it('should close FAQ interface when close button is clicked', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -111,7 +110,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Search Functionality', () => {
         it('should search FAQ questions successfully', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -127,7 +126,7 @@ describe('FAQ System Tests', () => {
 
         it('should handle empty search queries', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -142,7 +141,7 @@ describe('FAQ System Tests', () => {
 
         it('should show no results message for invalid search', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -160,7 +159,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Category Navigation', () => {
         it('should navigate between categories', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -181,7 +180,7 @@ describe('FAQ System Tests', () => {
 
         it('should highlight active category', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -195,7 +194,7 @@ describe('FAQ System Tests', () => {
 
         it('should return to overview from category', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -212,7 +211,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Question Display', () => {
         it('should display individual questions correctly', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -230,7 +229,7 @@ describe('FAQ System Tests', () => {
 
         it('should handle helpful/not helpful feedback', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -248,7 +247,7 @@ describe('FAQ System Tests', () => {
 
         it('should navigate back from question to category', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -266,7 +265,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Quick Fixes', () => {
         it('should display quick fixes in overview', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -279,7 +278,7 @@ describe('FAQ System Tests', () => {
 
         it('should provide relevant quick fixes', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const quickFixes = faqSystem.getQuickFixes();
                 
@@ -298,7 +297,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Data Persistence', () => {
         it('should save user interactions to localStorage', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -319,7 +318,7 @@ describe('FAQ System Tests', () => {
 
         it('should track question views correctly', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const initialViews = faqSystem.getQuestionById('first-time-setup')?.views || 0;
                 
@@ -342,22 +341,6 @@ describe('FAQ System Tests', () => {
             cy.get('#faq-interface', { timeout: 5000 }).should('exist').and('not.have.class', 'hidden');
         });
 
-        it('should fallback to basic help if FAQ fails', () => {
-            // Disable module loader temporarily
-            cy.window().then((win) => {
-                const originalModuleLoader = win.moduleLoader;
-                win.moduleLoader = null;
-                
-                // Click help button
-                cy.get('#help-btn').click();
-                
-                // Should show basic help modal instead
-                cy.get('#help-modal').should('not.have.class', 'hidden');
-                
-                // Restore module loader
-                win.moduleLoader = originalModuleLoader;
-            });
-        });
     });
 
     describe('✅ FAQ Responsive Design', () => {
@@ -365,7 +348,7 @@ describe('FAQ System Tests', () => {
             cy.viewport(375, 667);
             
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -383,7 +366,7 @@ describe('FAQ System Tests', () => {
             cy.viewport(768, 1024);
             
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 faqSystem.showFAQ();
                 
@@ -398,7 +381,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Error Handling', () => {
         it('should handle missing questions gracefully', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 // Try to get non-existent question
                 const question = faqSystem.getQuestionById('non-existent');
@@ -411,7 +394,7 @@ describe('FAQ System Tests', () => {
 
         it('should handle localStorage errors gracefully', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 // Mock localStorage to throw errors
                 const originalSetItem = win.localStorage.setItem;
@@ -429,7 +412,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Statistics and Analytics', () => {
         it('should provide FAQ usage statistics', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const stats = faqSystem.getStatistics();
                 
@@ -443,7 +426,7 @@ describe('FAQ System Tests', () => {
 
         it('should track popular questions', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 // Track some views
                 faqSystem.trackQuestionView('first-time-setup');
@@ -457,7 +440,7 @@ describe('FAQ System Tests', () => {
 
         it('should filter questions by difficulty', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const beginnerQuestions = faqSystem.getQuestionsByDifficulty('beginner');
                 const intermediateQuestions = faqSystem.getQuestionsByDifficulty('intermediate');
@@ -475,7 +458,7 @@ describe('FAQ System Tests', () => {
     describe('✅ FAQ Content Quality', () => {
         it('should have comprehensive CORS error guidance', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const corsQuestion = faqSystem.getQuestionById('cors-errors');
                 
@@ -489,7 +472,7 @@ describe('FAQ System Tests', () => {
 
         it('should provide camera troubleshooting steps', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const cameraQuestion = faqSystem.getQuestionById('camera-not-working');
                 
@@ -503,7 +486,7 @@ describe('FAQ System Tests', () => {
 
         it('should include privacy and security information', () => {
             cy.window().then((win) => {
-                return win.moduleLoader.loadFAQModule();
+                return faqOf(win);
             }).then((faqSystem) => {
                 const privacyQuestion = faqSystem.getQuestionById('data-storage');
                 
@@ -544,15 +527,4 @@ describe('FAQ System Integration Tests', () => {
         cy.get('#take-snapshot').should('exist').and('not.be.disabled');
     });
 
-    it('should work alongside other onboarding systems', () => {
-        // Both onboarding and FAQ should be available
-        cy.window().then(async (win) => {
-            const onboarding = win.moduleLoader ? await win.moduleLoader.loadOnboardingModule() : null;
-            const faq = win.moduleLoader ? await win.moduleLoader.loadFAQModule() : null;
-            
-            // Both systems should coexist
-            expect(onboarding).to.not.be.null;
-            expect(faq).to.not.be.null;
-        });
-    });
 });

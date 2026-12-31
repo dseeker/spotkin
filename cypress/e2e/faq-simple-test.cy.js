@@ -26,14 +26,7 @@ describe('FAQ System - Essential Tests', () => {
         it('should open FAQ interface when help button is clicked', () => {
             cy.get('#help-btn').click();
             
-            // Either FAQ interface or basic help modal should appear
-            cy.get('body').then(($body) => {
-                if ($body.find('#faq-interface').length > 0) {
-                    cy.get('#faq-interface').should('not.have.class', 'hidden');
-                } else {
-                    cy.get('#help-modal').should('not.have.class', 'hidden');
-                }
-            });
+            cy.get('#faq-interface').should('not.have.class', 'hidden');
         });
 
         it('should have comprehensive FAQ content', () => {
